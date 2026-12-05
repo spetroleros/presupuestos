@@ -104,7 +104,8 @@ const docs = async (get, N, msg, token, call) => {
           const fc = c.find((x) => /^\d{2}-\d{2}-\d{4}$/.test(x)), mt = c.find((x) => /^\$\s*-?[\d.]+,\d+$/.test(x));
           if (!fc || !mt) continue;
           const f = fc.slice(6) + "-" + fc.slice(3, 5) + "-" + fc.slice(0, 2);
-          rows.push([tipo, c[0], f, c[1], N(mt)]);
+          const rec = (tr.querySelector('a[href*="record="]').getAttribute("href").match(/record=(\d+)/) || [])[1] || "";
+          rows.push([tipo, c[0], f, c[1], N(mt), rec]);
         }
         return { p, rows, last: tot || 9999 };
       }));
@@ -121,6 +122,21 @@ const docs = async (get, N, msg, token, call) => {
     }
   }
   await call("docs_cargar", { p_token: token, p: { desde, hasta, filas } });
+  // detalle (artículos) de los comprobantes de los últimos 30 días que todavía no lo tienen
+  const MOD = { A: "Facturaa", B: "Facturab", R: "Facturaremito", NCA: "NotaCreditoA", NCB: "NotaCreditoB" };
+  const falta = (await call("docs_sin_detalle", { p_token: token })) || [];
+  const det = [];
+  let k = 0;
+  const uno = async ([tipo, numero, rec]) => {
+    const h = await get("index.php?module=" + MOD[tipo] + "&action=DetailView&record=" + rec);
+    const d = new DOMParser().parseFromString(h, "text/html"), t = d.getElementById("proTab");
+    if (t) det.push([tipo, numero, [...t.querySelectorAll(":scope > tbody > tr, :scope > tr")]
+      .filter((r) => r.cells.length >= 6 && r.cells[0].classList.contains("crmTableRow"))
+      .map((r) => [r.cells[0].textContent.replace(/\s+/g, " ").trim(), parseFloat(r.cells[2].textContent.trim()) || 0, N(r.cells[r.cells.length - 1].textContent)])]);
+    msg("Leyendo detalle de comprobantes... " + ++k + "/" + falta.length);
+  };
+  for (let i = 0; i < falta.length; i += 6) await Promise.all(falta.slice(i, i + 6).map(uno));
+  for (let i = 0; i < det.length; i += 150) await call("docs_detalle_cargar", { p_token: token, p: det.slice(i, i + 150) });
   const fo = filas.filter((x) => x[0] == "A" || x[0] == "B").length, inf = filas.filter((x) => x[0] == "R").length;
   return "<br><b style=color:#00a36f>Comprobantes: " + fo + " facturas y " + inf + " remitos.</b>";
 };
