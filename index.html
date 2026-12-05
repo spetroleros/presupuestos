@@ -120,6 +120,12 @@ ol li{margin-bottom:6px}
 .lnk{background:none;border:0;padding:0;min-height:0;color:var(--ink);font-weight:600;text-align:left;cursor:pointer;font-size:15px}
 .lnk:hover{color:var(--azul);text-decoration:underline}
 .cl{display:none}@media(max-width:700px){.cl{display:inline}}
+.ecard{background:var(--card);border-radius:14px;padding:14px 16px;margin-bottom:12px;border-left:6px solid #213b8b}
+.ecard.est-Encamino{border-left-color:#e0a100}.ecard.est-Entregado{border-left-color:#00a36f}.ecard.est-Parcial{border-left-color:#e0a100}.ecard.est-Cancelada{border-left-color:var(--mut);opacity:.7}.ecard.tarde{border-left-color:var(--bad)}
+.ecard h3{margin:0;font:800 18px Archivo,sans-serif}.ecard .row{margin-top:8px}.ecard .its{margin:6px 0 0;padding-left:18px;font-size:14px}
+.ecard button,.ecard .btnlike{min-height:40px;padding:6px 12px;font-size:14px}
+.firma{width:100%;height:180px;border:2px dashed var(--line);border-radius:10px;background:#fff;touch-action:none;display:block}
+.stop{display:grid;grid-template-columns:34px 1fr;gap:10px;align-items:start}.stop .num{width:30px;height:30px;border-radius:50%;background:#213b8b;color:#fff;display:grid;place-items:center;font-weight:800}
 .up{color:var(--bad);font-weight:600}.dn{color:#00a36f;font-weight:600}
 .grp{margin-bottom:16px}.grp h3{margin:0 0 8px;font:800 18px Archivo,sans-serif;color:var(--azul)}
 dialog{border:0;border-radius:14px;padding:0;width:min(640px,94vw);background:var(--bg);color:var(--ink);border-top:6px solid #00a36f}
@@ -136,6 +142,7 @@ dialog .in{padding:18px;max-height:80vh;overflow:auto}
     <button data-v="historial">Historial</button>
     <button data-v="articulos">Artículos</button>
     <button data-v="clientes">Clientes</button>
+    <button data-v="entregas">Entregas</button>
     <button data-v="datos">Precios</button>
     <button data-v="usuarios" id="navUsu" hidden>Usuarios</button>
   </nav>
@@ -199,7 +206,7 @@ dialog .in{padding:18px;max-height:80vh;overflow:auto}
           <button id="btnCopiar" style="flex:1">Copiar texto</button>
           <button id="btnGuardar" class="pri" style="flex:1">Guardar</button>
         </div>
-        <div class="row" style="margin-bottom:16px"><button id="btnImprimir" style="flex:1">🖨️ Imprimir / PDF</button><button id="btnNuevo" style="flex:1">Empezar otro</button></div>
+        <div class="row" style="margin-bottom:16px"><button id="btnImprimir" style="flex:1">🖨️ Imprimir / PDF</button><button id="btnEntrega" style="flex:1">🚚 Programar entrega</button><button id="btnNuevo" style="flex:1">Empezar otro</button></div>
         <label>Mensaje</label>
         <div class="msg" id="msg">El mensaje aparece acá cuando cargues artículos.</div>
       </aside>
@@ -298,6 +305,21 @@ dialog .in{padding:18px;max-height:80vh;overflow:auto}
     <dialog id="dlgCli"><div class="in" id="dlgCliIn"></div></dialog>
   </section>
 
+  <section id="v-entregas" hidden>
+    <div class="row" style="margin-bottom:12px">
+      <h2 style="font-size:28px">Entregas</h2>
+      <div class="seg" id="entTabs" style="margin-left:auto"><button data-t="pend" class="on">Pendientes</button><button data-t="ruta">Hoja de ruta</button><button data-t="hechas">Entregadas</button></div>
+    </div>
+    <div class="kpis" id="entKpis"></div>
+    <div id="ent-pend"><div class="box f2"><div><label for="eBus">Buscar</label><input id="eBus" placeholder="Cliente, dirección o N°"></div><div><label for="eChof">Chofer</label><select id="eChof"></select></div></div><div id="ePendWrap"></div></div>
+    <div id="ent-ruta" hidden>
+      <div class="box f2"><div><label for="rFecha">Día</label><input id="rFecha" type="date"></div><div><label for="rChof">Chofer</label><select id="rChof"></select></div>
+        <div style="align-self:end" class="row"><button id="rPrint" class="pri" style="flex:1">🖨️ Imprimir hoja de ruta</button><a id="rWa" class="btnlike" target="_blank" rel="noopener" href="#" style="flex:1;justify-content:center">📲 Mandar al chofer</a></div></div>
+      <div id="rWrap"></div>
+    </div>
+    <div id="ent-hechas" hidden><div class="box"><input id="hBus" placeholder="Buscar cliente o N°"></div><div id="hWrap"></div></div>
+  </section>
+
   <section id="v-datos" hidden>
     <h2 style="font-size:28px;margin-bottom:12px">Precios y clientes</h2>
     <div class="box" id="datosInfo">Cargando…</div>
@@ -359,6 +381,8 @@ dialog .in{padding:18px;max-height:80vh;overflow:auto}
     </div>
   </section>
 </main>
+<dialog id="dlgEnt"><div class="in" id="dlgEntIn"></div></dialog>
+<datalist id="choferes"></datalist>
 <div class="hoja" id="hoja"></div>
 <div class="toast" id="toast"></div>
 
@@ -516,7 +540,7 @@ async function cargarHist(){try{hist=await rpc('presupuestos_listar',{p_token:to
 function renderHist(){const q=norm($('#histBuscar').value);const w=$('#histWrap');
   const r=hist.filter(h=>!q||norm(h.cliente+' '+h.id+' '+(h.autor||'')).includes(q));
   if(!r.length){w.innerHTML='<div class="empty">Sin presupuestos guardados todavía.</div>';return}
-  w.innerHTML=`<div class="scroll"><table class="hist"><thead><tr><th>Fecha</th><th>Número</th><th>Cliente</th><th class="n">Total</th><th>Estado</th><th></th></tr></thead><tbody>${r.map(h=>`<tr><td>${esc(new Date(h.fecha).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short'}))}<div class="mut">${esc(h.autor||'')}</div></td><td>${esc(h.id)}${h.dd?`<div class="mut">D&amp;D ${esc(h.dd)}</div>`:''}</td><td><b>${esc(h.cliente||'Sin nombre')}</b><div class="mut">${esc((h.lineas||[]).length)} artículos</div></td><td class="n"><b>${fmt(h.total||0)}</b></td><td><select data-est="${esc(h.id)}" aria-label="Estado">${['Enviado','Aceptado','Rechazado','En D&D','Facturado'].map(s=>`<option${s===h.estado?' selected':''}>${s}</option>`).join('')}</select></td><td><div class="row"><button data-abrir="${esc(h.id)}">Abrir</button><button data-dup="${esc(h.id)}">Duplicar</button></div></td></tr>`).join('')}</tbody></table></div>`}
+  w.innerHTML=`<div class="scroll"><table class="hist"><thead><tr><th>Fecha</th><th>Número</th><th>Cliente</th><th class="n">Total</th><th>Estado</th><th></th></tr></thead><tbody>${r.map(h=>`<tr><td>${esc(new Date(h.fecha).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short'}))}<div class="mut">${esc(h.autor||'')}</div></td><td>${esc(h.id)}${h.dd?`<div class="mut">D&amp;D ${esc(h.dd)}</div>`:''}</td><td><b>${esc(h.cliente||'Sin nombre')}</b><div class="mut">${esc((h.lineas||[]).length)} artículos</div></td><td class="n"><b>${fmt(h.total||0)}</b></td><td><select data-est="${esc(h.id)}" aria-label="Estado">${['Enviado','Aceptado','Rechazado','En D&D','Facturado'].map(s=>`<option${s===h.estado?' selected':''}>${s}</option>`).join('')}</select></td><td><div class="row"><button data-abrir="${esc(h.id)}">Abrir</button><button data-dup="${esc(h.id)}">Duplicar</button><button data-ent="${esc(h.id)}">🚚 Entrega</button></div></td></tr>`).join('')}</tbody></table></div>`}
 $('#histBuscar').addEventListener('input',renderHist);
 $('#histWrap').addEventListener('click',e=>{const a=e.target.dataset.abrir,d=e.target.dataset.dup;const h=hist.find(x=>x.id===(a||d));if(!h)return;
   ped={id:a?h.id:null,lineas:(h.lineas||[]).map(l=>{const p=productos.find(x=>x.id===l.id);return{...l,precio:d&&p?+p.precio:l.precio}}),cliente:h.cliente||'',clienteId:h.clienteId||'',tel:h.tel||''};render();ver('nuevo');if(d)toast('Copia con precios actualizados')});
@@ -742,9 +766,115 @@ function tabCli(t){cliTab=t;document.querySelectorAll('#cliTabs button').forEach
   if(t==='pagos')cargarPagos();else cargarClientes()}
 $('#cliTabs').addEventListener('click',e=>{if(e.target.dataset.t)tabCli(e.target.dataset.t)});
 
+/* ---------- entregas ---------- */
+let ents=[],entTab='pend';
+const TURNOS=['','Mañana','Tarde'];
+const hoyD=()=>hoyISO(),manianaD=()=>{const d=new Date();d.setDate(d.getDate()+1);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)};
+const abierta=e=>['Pendiente','En camino','Parcial'].includes(e.estado);
+const choferes=()=>[...new Set(ents.map(e=>e.chofer).filter(Boolean))].sort();
+const mapa=d=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(d+(/neuqu|cipolletti|barda|roca|centenario|plottier|plaza huincul|añelo/i.test(d)?'':', Barda del Medio, Río Negro'));
+const faltan=e=>(e.lineas||[]).filter(l=>(+l.cant-(+l.entregado||0))>0);
+async function cargarEnts(){try{ents=await rpc('entregas_listar',{p_token:token})}catch(e){if(e.code!=='SESION_VENCIDA')toast('No pude cargar las entregas');return}
+  const ch=choferes();$('#choferes').innerHTML=ch.map(c=>`<option value="${esc(c)}">`).join('');
+  opciones($('#eChof'),ch,'Todos');opciones($('#rChof'),ch,'Todos');renderEnts()}
+function renderEnts(){const A=ents.filter(abierta),hoy=hoyD();
+  $('#entKpis').innerHTML=`<button class="kpi az" data-k="pend"><span class="big">${A.length}</span><span class="mut">entregas pendientes</span></button><button class="kpi" data-k="ruta"><span class="big">${A.filter(e=>e.fecha===hoy).length}</span><span class="mut">para hoy</span></button><button class="kpi bad" data-k="pend"><span class="big">${A.filter(e=>e.fecha&&e.fecha<hoy).length}</span><span class="mut">atrasadas</span></button><button class="kpi bad" data-k="pend"><span class="big">${A.filter(e=>!e.fecha).length}</span><span class="mut">sin fecha</span></button>`;
+  if(entTab==='pend')renderPend();else if(entTab==='ruta')renderRuta();else renderHechas()}
+$('#entKpis').addEventListener('click',e=>{const k=e.target.closest('[data-k]');if(k)tabEnt(k.dataset.k)});
+function cardEnt(e,acciones=true){const hoy=hoyD(),tarde=abierta(e)&&e.fecha&&e.fecha<hoy,F=faltan(e);
+  return`<div class="ecard est-${esc(e.estado.replace(' ',''))}${tarde?' tarde':''}"><div class="row" style="margin:0"><h3>${esc(e.cliente||'Sin nombre')}</h3><span class="tag${tarde?' bad':''}">${esc(e.estado)}</span><span class="mut" style="margin-left:auto">${esc(e.id)}${e.presupuestoId?' · '+esc(e.presupuestoId):''}</span></div>
+  <div class="mut">${e.fecha?`📅 <b style="color:var(--ink)">${esc(fDia(e.fecha))}</b>${e.turno?' '+esc(e.turno):''}`:'📅 Sin fecha'} · 🚚 ${esc(e.chofer||'Sin chofer')}${e.tel?' · 📞 '+esc(e.tel):''}</div>
+  ${e.direccion?`<div>📍 <a href="${esc(mapa(e.direccion))}" target="_blank" rel="noopener">${esc(e.direccion)}</a></div>`:'<div class="mut">📍 Retira en el corralón / sin dirección</div>'}
+  <ul class="its">${(e.lineas||[]).map(l=>{const ent=+l.entregado||0;return`<li>${esc(fmtN(+l.cant))} ${esc(l.nom)}${ent&&ent<+l.cant?` <span class="tag bad">faltan ${esc(fmtN(+l.cant-ent))}</span>`:''}</li>`}).join('')}</ul>
+  ${e.nota?`<div class="mut">📝 ${esc(e.nota)}</div>`:''}${e.estado==='Entregado'||e.estado==='Parcial'?`<div class="mut">✅ ${esc(new Date(e.entregadoAt).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short'}))}${e.recibio?' · recibió '+esc(e.recibio):''}${e.tieneFirma?' · firmado':''}</div>`:''}
+  ${acciones?`<div class="row">${abierta(e)?`<button class="y" data-eok="${esc(e.id)}">✅ Entregar</button>${e.estado!=='En camino'?`<button data-ecam="${esc(e.id)}">🚚 En camino</button>`:''}<button data-eed="${esc(e.id)}">Editar</button>`:''}<button data-erem="${esc(e.id)}">🖨️ Remito</button>${e.tel&&abierta(e)?`<a class="btnlike" target="_blank" rel="noopener" href="${esc(waEnt(e))}">📲 Avisar</a>`:''}</div>`:''}</div>`}
+function waEnt(e){const t=telWa(e.tel);const hoy=e.fecha===hoyD();const msg=`Hola! Te escribimos de SPetroleros. Tu pedido ${esc(e.id)} ${hoy?'sale hoy'+(e.turno?' a la '+e.turno.toLowerCase():''):e.fecha?'está programado para el '+fDia(e.fecha)+(e.turno?' a la '+e.turno.toLowerCase():''):'está listo'}${e.direccion?' a '+e.direccion:''}.\n\n${(e.lineas||[]).map(l=>`▪️ ${fmtN(+l.cant)} ${l.nom}`).join('\n')}\n\nAvisanos si va a haber alguien para recibir. ¡Gracias!`;
+  return(t?`https://wa.me/${t}?text=`:'https://wa.me/?text=')+encodeURIComponent(msg.replace(/&amp;/g,'&'))}
+function renderPend(){const q=norm($('#eBus').value),chOn=$('#eChof').selectedIndex>0,ch=$('#eChof').value;
+  const L=ents.filter(e=>abierta(e)&&(!q||norm(e.cliente+' '+e.direccion+' '+e.id).includes(q))&&(!chOn||e.chofer===ch));
+  $('#ePendWrap').innerHTML=L.length?L.map(e=>cardEnt(e)).join(''):'<div class="empty">No hay entregas pendientes. Se crean desde un presupuesto con <b>🚚 Programar entrega</b>.</div>'}
+['#eBus','#eChof'].forEach(s=>$(s).addEventListener(s==='#eBus'?'input':'change',renderPend));
+function rutaLista(){const f=$('#rFecha').value,chOn=$('#rChof').selectedIndex>0,ch=$('#rChof').value;
+  return ents.filter(e=>e.estado!=='Cancelada'&&e.fecha===f&&(!chOn||e.chofer===ch)).sort((a,b)=>(TURNOS.indexOf(a.turno)-TURNOS.indexOf(b.turno))||a.chofer.localeCompare(b.chofer))}
+function renderRuta(){const L=rutaLista();
+  $('#rWrap').innerHTML=L.length?L.map((e,i)=>`<div class="stop"><div class="num">${i+1}</div><div>${cardEnt(e)}</div></div>`).join(''):'<div class="empty">No hay entregas programadas ese día.</div>';
+  $('#rWa').href='https://wa.me/?text='+encodeURIComponent(textoRuta(L))}
+function textoRuta(L){return[`🚚 Hoja de ruta ${fDia($('#rFecha').value)}${$('#rChof').selectedIndex>0?' – '+$('#rChof').value:''}`,'',...L.map((e,i)=>[`${i+1}) ${e.cliente}${e.turno?' ('+e.turno+')':''} – ${e.id}`,e.direccion?`📍 ${e.direccion} ${mapa(e.direccion)}`:'📍 sin dirección',e.tel?`📞 ${e.tel}`:'',...(e.lineas||[]).map(l=>`   ▪️ ${fmtN(+l.cant)} ${l.nom}`),e.nota?`   📝 ${e.nota}`:'',''].filter(Boolean).join('\n'))].join('\n')}
+['#rFecha','#rChof'].forEach(s=>$(s).addEventListener('change',renderRuta));
+$('#rPrint').addEventListener('click',()=>{const L=rutaLista();if(!L.length){toast('No hay entregas ese día');return}
+  $('#hoja').innerHTML=`<div class="hd"><div class="marca"><b>${esc(cor.nombre||'SPetroleros')}</b></div><div class="nro"><div>HOJA DE RUTA</div><div>${esc(fDia($('#rFecha').value))}</div><div class="dc">${$('#rChof').selectedIndex>0?'Chofer: '+esc($('#rChof').value):''}</div></div></div>
+  <table style="margin-top:12px"><thead><tr><th>#</th><th>Cliente / dirección</th><th>Artículos</th><th>Firma</th></tr></thead><tbody>${L.map((e,i)=>`<tr><td><b>${i+1}</b></td><td><b>${esc(e.cliente)}</b> · ${esc(e.id)}${e.turno?' · '+esc(e.turno):''}<br>${esc(e.direccion||'Sin dirección')}${e.tel?'<br>Tel '+esc(e.tel):''}${e.nota?'<br><i>'+esc(e.nota)+'</i>':''}</td><td>${(e.lineas||[]).map(l=>esc(fmtN(+l.cant))+' '+esc(l.nom)).join('<br>')}</td><td style="width:120px"></td></tr>`).join('')}</tbody></table>`;
+  const t=document.title;document.title='Hoja de ruta '+$('#rFecha').value;setTimeout(()=>{window.print();document.title=t},150)});
+function renderHechas(){const q=norm($('#hBus').value);const L=ents.filter(e=>!abierta(e)&&(!q||norm(e.cliente+' '+e.id).includes(q)));
+  $('#hWrap').innerHTML=L.length?L.map(e=>cardEnt(e)).join(''):'<div class="empty">Todavía no hay entregas terminadas.</div>'}
+$('#hBus').addEventListener('input',renderHechas);
+
+/* programar / editar */
+function formEnt(e){const d=$('#dlgEnt');const ch=choferes();
+  $('#dlgEntIn').innerHTML=`<div class="row"><h2 style="font-size:22px;color:var(--azul)">${e.id?'Editar entrega '+esc(e.id):'Programar entrega'}</h2><button type="button" data-x style="margin-left:auto">Cerrar</button></div>
+  <form id="fEnt" class="f2" style="margin-top:10px">
+    <div style="grid-column:1/-1"><label for="feCli">Cliente</label><input id="feCli" value="${esc(e.cliente||'')}" required></div>
+    <div style="grid-column:1/-1"><label for="feDir">Dirección de entrega</label><input id="feDir" value="${esc(e.direccion||'')}" placeholder="Calle, número, localidad · vacío si retira"></div>
+    <div><label for="feTel">Teléfono</label><input id="feTel" inputmode="tel" value="${esc(e.tel||'')}"></div>
+    <div><label for="feFecha">Fecha</label><input id="feFecha" type="date" value="${esc(e.fecha||manianaD())}"></div>
+    <div><label for="feTurno">Turno</label><select id="feTurno">${TURNOS.map(t=>`<option value="${t}"${t===(e.turno||'')?' selected':''}>${t||'Cualquiera'}</option>`).join('')}</select></div>
+    <div><label for="feChof">Chofer / flete</label><input id="feChof" list="choferes" value="${esc(e.chofer||ch[0]||'')}"></div>
+    <div style="grid-column:1/-1"><label for="feNota">Nota para el chofer</label><input id="feNota" value="${esc(e.nota||'')}" placeholder="Ej: dejar en el portón, llamar antes"></div>
+    <div style="grid-column:1/-1"><label>Artículos a entregar</label><table class="hist"><tbody>${(e.lineas||[]).map((l,i)=>`<tr><td><label class="row" style="font-weight:400;margin:0"><input type="checkbox" data-li="${i}" checked style="width:auto;min-height:0"> ${esc(l.nom)}</label></td><td class="n"><input type="number" min="0" step="any" inputmode="decimal" data-lc="${i}" value="${esc(l.cant)}" style="width:90px"></td></tr>`).join('')}</tbody></table></div>
+    <div style="grid-column:1/-1"><button class="y" style="width:100%">${e.id?'Guardar cambios':'Programar entrega'}</button></div>
+  </form>`;
+  if(!d.open)d.showModal();
+  $('#fEnt').addEventListener('submit',async ev=>{ev.preventDefault();const L=(e.lineas||[]).map((l,i)=>({...l,cant:+$(`[data-lc="${i}"]`).value||0,ok:$(`[data-li="${i}"]`).checked})).filter(l=>l.ok&&l.cant>0).map(({ok,...l})=>l);
+    if(!L.length){toast('Elegí al menos un artículo');return}
+    try{const id=await rpc('entrega_guardar',{p_token:token,p:{id:e.id||'',presupuestoId:e.presupuestoId||'',cliente:$('#feCli').value.trim(),clienteId:e.clienteId||'',tel:$('#feTel').value.trim(),direccion:$('#feDir').value.trim(),fecha:$('#feFecha').value,turno:$('#feTurno').value,chofer:$('#feChof').value.trim(),nota:$('#feNota').value.trim(),lineas:L}});
+      d.close();toast((e.id?'Entrega actualizada ':'Entrega programada ')+id);await cargarEnts();if(!$('#v-entregas').hidden)renderEnts()}catch(x){toast(x.code==='SIN_ARTICULOS'?'Elegí al menos un artículo':err(x))}})}
+function entDesdePres(p){const L=(p.lineas||[]).filter(l=>+l.cant>0).map(({id,cod,nom,cant})=>({id,cod,nom,cant:+cant}));if(!L.length){toast('El presupuesto no tiene artículos');return}
+  formEnt({presupuestoId:p.id||'',cliente:p.cliente||'',clienteId:p.clienteId||'',tel:p.tel||'',direccion:(p.cliDet&&p.cliDet.dir)||'',lineas:L})}
+$('#btnEntrega').addEventListener('click',async()=>{if(!ped.lineas.length){toast('No hay artículos');return}const b=$('#btnEntrega');b.disabled=true;const ok=await guardar(true);b.disabled=false;if(!ok)return;if(!ents.length)await cargarEnts();entDesdePres(ped)});
+$('#histWrap').addEventListener('click',async e=>{const id=e.target.dataset.ent;if(!id)return;const h=hist.find(x=>x.id===id);if(!h)return;if(!ents.length)await cargarEnts();entDesdePres(h)});
+
+/* entregar con firma */
+function formEntregar(e){const d=$('#dlgEnt');
+  $('#dlgEntIn').innerHTML=`<div class="row"><h2 style="font-size:22px;color:var(--azul)">Entregar ${esc(e.id)}</h2><button type="button" data-x style="margin-left:auto">Cerrar</button></div><div class="mut">${esc(e.cliente)}${e.direccion?' · '+esc(e.direccion):''}</div>
+  <table class="hist" style="margin-top:10px"><thead><tr><th>Artículo</th><th class="n">Pedido</th><th class="n">Entregado</th></tr></thead><tbody>${(e.lineas||[]).map((l,i)=>`<tr><td>${esc(l.nom)}</td><td class="n">${esc(fmtN(+l.cant))}</td><td class="n"><input type="number" min="0" step="any" inputmode="decimal" data-en="${i}" value="${esc(l.entregado??l.cant)}" style="width:90px"></td></tr>`).join('')}</tbody></table>
+  <label for="feRec" style="margin-top:12px">Recibió (nombre y DNI)</label><input id="feRec" value="${esc(e.recibio||'')}">
+  <div class="row" style="margin:12px 0 6px"><label style="margin:0">Firma</label><button type="button" id="fBorrar" style="margin-left:auto;min-height:34px;padding:4px 10px">Borrar firma</button></div>
+  <canvas class="firma" id="fCanvas"></canvas>
+  <button class="y" id="fOk" style="width:100%;margin-top:12px">✅ Confirmar entrega</button>`;
+  if(!d.open)d.showModal();
+  const cv=$('#fCanvas'),r=cv.getBoundingClientRect(),dpr=window.devicePixelRatio||1;cv.width=r.width*dpr;cv.height=r.height*dpr;const cx=cv.getContext('2d');cx.scale(dpr,dpr);cx.lineWidth=2.4;cx.lineCap='round';cx.strokeStyle='#121417';let dib=false,firmo=false;
+  const pt=ev=>{const b=cv.getBoundingClientRect();return[ev.clientX-b.left,ev.clientY-b.top]};
+  cv.addEventListener('pointerdown',ev=>{dib=true;firmo=true;cv.setPointerCapture(ev.pointerId);const[x,y]=pt(ev);cx.beginPath();cx.moveTo(x,y)});
+  cv.addEventListener('pointermove',ev=>{if(!dib)return;const[x,y]=pt(ev);cx.lineTo(x,y);cx.stroke()});
+  cv.addEventListener('pointerup',()=>dib=false);
+  $('#fBorrar').onclick=()=>{cx.clearRect(0,0,cv.width,cv.height);firmo=false};
+  $('#fOk').onclick=async()=>{const L=(e.lineas||[]).map((l,i)=>({...l,entregado:Math.min(+$(`[data-en="${i}"]`).value||0,+l.cant)}));const parcial=L.some(l=>l.entregado<+l.cant);
+    let firma='';if(firmo){const c2=document.createElement('canvas');c2.width=Math.min(600,cv.width);c2.height=Math.round(c2.width*cv.height/cv.width);c2.getContext('2d').drawImage(cv,0,0,c2.width,c2.height);firma=c2.toDataURL('image/png')}
+    $('#fOk').disabled=true;try{await rpc('entrega_estado',{p_token:token,p_id:e.id,p:{estado:parcial?'Parcial':'Entregado',lineas:L,recibio:$('#feRec').value.trim(),...(firma?{firma}:{})}});d.close();toast(parcial?'Entrega parcial registrada':'Entregado ✅');await cargarEnts()}catch(x){toast(err(x));$('#fOk').disabled=false}}}
+
+/* remito */
+async function imprimirRemito(e){let firma=null;if(e.tieneFirma){try{firma=await rpc('entrega_firma',{p_token:token,p_id:e.id})}catch(x){}}
+  const fis=[cor.razon,cor.cuit&&('CUIT '+cor.cuit),cor.iva].filter(Boolean).join(' · '),lin=[cor.direccion,cor.localidad].filter(Boolean).join(' · '),cont=[cor.telefono&&('Tel/WhatsApp '+cor.telefono),cor.email].filter(Boolean).join(' · ');const ent=e.estado==='Entregado'||e.estado==='Parcial';
+  $('#hoja').innerHTML=`<div class="hd"><div><div class="marca"><svg width="40" height="35" viewBox="0 0 34 30"><rect x="0" y="2" width="34" height="7" rx="3.5" fill="#00a36f"/><rect x="4" y="12" width="27" height="7" rx="3.5" fill="#00a36f"/><rect x="7" y="22" width="21" height="7" rx="3.5" fill="#00a36f"/></svg><b>${esc(cor.nombre||'SPetroleros')}</b></div>${fis?`<div class="dc">${esc(fis)}</div>`:''}${lin?`<div class="dc">${esc(lin)}</div>`:''}${cont?`<div class="dc">${esc(cont)}</div>`:''}</div><div class="nro"><div>REMITO</div><div>N° ${esc(e.id)}</div><div>Fecha: ${esc(fDia(e.fecha)||new Date().toLocaleDateString('es-AR'))}</div><div class="dc">${e.presupuestoId?'Presupuesto '+esc(e.presupuestoId):''}</div><div class="dc">Documento no válido como factura</div></div></div>
+  <div class="cli"><b>Cliente:</b> ${esc(e.cliente||'')}${e.tel?' · Tel '+esc(e.tel):''}<br><b>Entregar en:</b> ${esc(e.direccion||'Retira en el corralón')}${e.chofer?'<br><b>Transporte:</b> '+esc(e.chofer):''}${e.nota?'<br><b>Nota:</b> '+esc(e.nota):''}</div>
+  <table><thead><tr><th>Cód.</th><th>Artículo</th><th class="n">Cantidad</th>${ent?'<th class="n">Entregado</th>':''}</tr></thead><tbody>${(e.lineas||[]).map(l=>`<tr><td>${esc(l.cod||'')}</td><td>${esc(l.nom)}</td><td class="n">${esc(fmtN(+l.cant))}</td>${ent?`<td class="n">${esc(fmtN(+(l.entregado??l.cant)))}</td>`:''}</tr>`).join('')}</tbody></table>
+  <div style="display:flex;gap:30px;margin-top:40px"><div style="flex:1;border-top:1px solid #000;padding-top:4px;text-align:center">${firma?`<img src="${esc(firma)}" style="max-height:70px;display:block;margin:-80px auto 6px">`:''}Firma</div><div style="flex:1;border-top:1px solid #000;padding-top:4px;text-align:center">${esc(e.recibio||'')}<br>Aclaración y DNI</div><div style="flex:1;border-top:1px solid #000;padding-top:4px;text-align:center">${e.entregadoAt?esc(new Date(e.entregadoAt).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short'})):''}<br>Fecha y hora de recepción</div></div>
+  <div class="pie">Recibí conforme la mercadería detallada, en buen estado.</div>`;
+  const t=document.title;document.title='Remito '+e.id+' - '+(e.cliente||'');setTimeout(()=>{window.print();document.title=t},200)}
+
+const accEnt=async ev=>{const t=ev.target.closest('button');if(!t)return;const ds=t.dataset;const id=ds.eok||ds.ecam||ds.eed||ds.erem;
+  if(ds.x!=null){$('#dlgEnt').close();return}if(!id)return;const e=ents.find(x=>x.id===id);if(!e)return;
+  if(ds.eok)formEntregar(e);if(ds.eed)formEnt(e);if(ds.erem)imprimirRemito(e);
+  if(ds.ecam){try{await rpc('entrega_estado',{p_token:token,p_id:id,p:{estado:'En camino'}});e.estado='En camino';renderEnts();toast('Marcada en camino')}catch(x){toast(err(x))}}};
+$('#v-entregas').addEventListener('click',accEnt);$('#dlgEnt').addEventListener('click',accEnt);
+$('#dlgEnt').addEventListener('click',e=>{if(e.target.id==='dlgEnt')e.target.close()});
+function tabEnt(t){entTab=t;document.querySelectorAll('#entTabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));['pend','ruta','hechas'].forEach(x=>$('#ent-'+x).hidden=x!==t);if(!$('#rFecha').value)$('#rFecha').value=hoyD();renderEnts()}
+$('#entTabs').addEventListener('click',e=>{if(e.target.dataset.t)tabEnt(e.target.dataset.t)});
+
 /* ---------- vistas ---------- */
-function ver(v){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));['nuevo','historial','articulos','clientes','datos','usuarios'].forEach(x=>$('#v-'+x).hidden=x!==v);
+function ver(v){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));['nuevo','historial','articulos','clientes','entregas','datos','usuarios'].forEach(x=>$('#v-'+x).hidden=x!==v);
   if(v==='articulos')cargarArts();
+  if(v==='entregas'){tabEnt(entTab);cargarEnts()}
   if(v==='clientes'){tabCli(cliTab);if(cliTab!=='pagos')cargarPagos()}
   if(v==='historial')cargarHist();if(v==='datos'){renderInfo();cargarCatalogo()}if(v==='usuarios')cargarUsuarios();window.scrollTo(0,0)}
 $('#nav').addEventListener('click',e=>{if(e.target.dataset.v)ver(e.target.dataset.v)});
