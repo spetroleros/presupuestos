@@ -1,0 +1,190 @@
+// Actualizador SPetroleros: se ejecuta desde el favorito "Actualizar precios SP" dentro de D&D Soft.
+// Saldos de cuentas corrientes: informe "Saldos de Clientes" + ficha de cada deudor
+const saldos = async (get, N, msg, token, call) => {
+  const P = (h) => new DOMParser().parseFromString(h, "text/html");
+  const nrm = (s) => String(s).trim().replace(/\s+/g, " ").toLowerCase();
+  msg("Leyendo saldos de clientes...");
+  const rep = P(await get("index.php?module=Reports&action=SaveAndRun&record=8&folderid=1"));
+  const deud = [...rep.querySelectorAll("#talba_Contenido tr")]
+    .slice(1)
+    .map((t) => [...t.children].map((c) => c.innerText.trim()))
+    .filter((r) => r[0] && N(r[2]) !== 0);
+  const ficha = async (id) => {
+    const d = P(await get("index.php?module=Accounts&action=DetailView&record=" + id));
+    d.querySelectorAll("script,style").forEach((s) => s.remove());
+    const t = d.body.innerText;
+    const m = t.match(/Movimiento\s*\(Saldo:\s*\$\s*([-\d.,]+)\)/);
+    if (!m) return null;
+    const fin = t.indexOf("Servicios Asociados", m.index);
+    const seg = t.slice(m.index, fin > 0 ? fin : undefined);
+    const re = /(\d{2})-(\d{2})-(\d{4})\s*\n\s*\$\s*([-\d.,]+)/g;
+    let x, desde = null;
+    while ((x = re.exec(seg))) {
+      if (N(x[4]) > 0) {
+        const f = x[3] + "-" + x[2] + "-" + x[1];
+        if (!desde || f < desde) desde = f;
+      }
+    }
+    return { saldo: N(m[1]), desde };
+  };
+  const out = [], dudas = [];
+  let k = 0;
+  const uno = async (r) => {
+    const s = P(await get("index.php?module=Accounts&action=index&query=true&search_field=accountname&search_text=" + encodeURIComponent(r[0]) + "&searchtype=BasicSearch"));
+    const ids = [...new Set([...s.querySelectorAll('a[href*="module=Accounts"][href*="record="]')]
+      .filter((a) => nrm(a.innerText) == nrm(r[0]))
+      .map((a) => a.getAttribute("href").match(/record=(\d+)/)[1]))];
+    let suma = 0;
+    for (const id of ids) {
+      const f = await ficha(id);
+      if (f && Math.abs(f.saldo) > 0.5) { out.push([id, f.saldo, f.desde || ""]); suma += f.saldo; }
+    }
+    if (Math.abs(suma - N(r[2])) > 5) dudas.push(r[0]);
+    msg("Leyendo saldos de clientes... " + ++k + "/" + deud.length);
+  };
+  for (let i = 0; i < deud.length; i += 4) await Promise.all(deud.slice(i, i + 4).map(uno));
+  const r = await call("saldos_cargar", { p_token: token, p: out });
+  const total = out.reduce((a, b) => a + Math.max(b[1], 0), 0);
+  return "<br><b style=color:#00a36f>Saldos: " + r.clientes + " clientes deben $" + Math.round(total).toLocaleString("es-AR") + ".</b>" +
+    (dudas.length ? "<br><span style=color:#c62828>Revisar en D&amp;D: " + dudas.join(", ") + "</span>" : "");
+};
+(async () => {
+  if (!/dydsoft/.test(location.host)) {
+    alert("Abrí D&D Soft primero");
+    return;
+  }
+  const SB = "https://ugmhxnunpbeqxnfyflaf.supabase.co",
+    K = "sb_publishable_WNo-ipuDjoRL-hcWBWvY7A_32vQ6w7a";
+  const d = document.createElement("div");
+  d.style.cssText =
+    "position:fixed;inset:20px;z-index:99999;background:#fff;border:4px solid #00a36f;border-radius:12px;padding:20px;font:17px sans-serif;display:flex;flex-direction:column;gap:12px;max-width:420px;margin:auto;height:max-content";
+  d.innerHTML =
+    "<b style=color:#213b8b;font-size:22px>Actualizar precios SP</b><div style=font-size:14px;color:#555>Precios, stock, clientes y saldos</div><input id=spu placeholder=Usuario style=font-size:17px;padding:10px><input id=spc type=password placeholder=Clave style=font-size:17px;padding:10px><button id=spb style=font-size:18px;padding:12px;background:#00a36f;color:#fff;border:0;border-radius:8px>Actualizar</button><div id=spm></div><button id=spx style=padding:8px>Cerrar</button>";
+  document.body.appendChild(d);
+  const m = d.querySelector("#spm");
+  d.querySelector("#spx").onclick = () => d.remove();
+  const call = (f, a) =>
+    fetch(SB + "/rest/v1/rpc/" + f, {
+      method: "POST",
+      headers: { apikey: K, "Content-Type": "application/json" },
+      body: JSON.stringify(a),
+    }).then(async (r) => {
+      const j = await r.json().catch(() => null);
+      if (!r.ok) throw new Error((j && j.message) || "ERROR");
+      return j;
+    });
+  d.querySelector("#spb").onclick = async () => {
+    try {
+      m.textContent = "Ingresando...";
+      const l = await call("login", {
+        p_usuario: d.querySelector("#spu").value,
+        p_clave: d.querySelector("#spc").value,
+      });
+      const B = location.href
+        .replace(/index\.php.*$/, "")
+        .replace(/[^/]*$/, "");
+      const N = (s) =>
+        parseFloat(
+          String(s)
+            .replace(/[$\s.]/g, "")
+            .replace(",", "."),
+        ) || 0;
+      const P = new Map(),
+        C = new Map();
+      const get = (u) =>
+        fetch(B + u, { credentials: "include" }).then((r) => r.text());
+      const all = async (mo, fn) => {
+        const r0 = await get(
+          "index.php?module=" + mo + "&action=index&start=1",
+        );
+        if (/Ingreso al Sistema/.test(r0))
+          throw new Error("Entrá a D&D Soft con tu usuario primero");
+        const n = +(r0.match(/de\s*(\d+)/) || [0, 1])[1];
+        const one = async (p) => {
+          const r =
+            p == 1
+              ? r0
+              : await get(
+                  "index.php?module=" + mo + "&action=index&start=" + p,
+                );
+          fn(new DOMParser().parseFromString(r, "text/html"));
+        };
+        const ps = [...Array(n)].map((_, i) => i + 1);
+        for (let i = 0; i < ps.length; i += 8) {
+          await Promise.all(ps.slice(i, i + 8).map(one));
+          m.textContent =
+            "Leyendo " +
+            (mo == "Products" ? "artículos" : "clientes") +
+            "... " +
+            Math.min(i + 8, n) +
+            "/" +
+            n;
+        }
+      };
+      await all("Products", (doc) => {
+        for (const tr of doc.querySelectorAll("tr")) {
+          const a = tr.querySelector(
+            'a[href*="module=Products"][href*="record="]',
+          );
+          const c = [...tr.children]
+            .filter((x) => x.tagName == "TD")
+            .map((t) => t.innerText.trim());
+          if (!a || c.length < 6) continue;
+          const pc = c.filter((x) => /^\$/.test(x));
+          if (pc.length < 2) continue;
+          const i = c.indexOf(pc[0]);
+          const id = a.getAttribute("href").match(/record=(\d+)/)[1];
+          P.set(id, [
+            id,
+            c[i - 4],
+            c[i - 3],
+            c[i - 2],
+            N(c[i - 1]),
+            N(pc[0]),
+            N(pc[1]),
+          ]);
+        }
+      });
+      await all("Accounts", (doc) => {
+        for (const tr of doc.querySelectorAll("tr")) {
+          const a = tr.querySelector(
+            'a[href*="module=Accounts"][href*="record="]',
+          );
+          const c = [...tr.children]
+            .filter((x) => x.tagName == "TD")
+            .map((t) => t.innerText.trim());
+          if (!a || c.length < 6) continue;
+          const id = a.getAttribute("href").match(/record=(\d+)/)[1];
+          C.set(id, [id, c[0], c[1], c[3], c[4], c[5]]);
+        }
+      });
+      m.textContent = "Guardando...";
+      const r = await call("sync_cargar", {
+        p_token: l.token,
+        p: { p: [...P.values()], c: [...C.values()] },
+      });
+      let sal = "";
+      try {
+        sal = await saldos(get, N, (t) => (m.textContent = t), l.token, call);
+      } catch (e) {
+        sal = "<br><span style=color:#c62828>Los saldos no se pudieron traer: " + e.message + "</span>";
+      }
+      await call("logout", { p_token: l.token });
+      m.innerHTML =
+        "<b style=color:#00a36f>Listo: " +
+        r.productos +
+        " artículos y " +
+        r.clientes +
+        " clientes actualizados.</b>" +
+        sal;
+    } catch (e) {
+      m.innerHTML =
+        "<b style=color:#c62828>" +
+        ({
+          DATOS_INCORRECTOS: "Usuario o clave incorrectos",
+          SOLO_ADMIN: "Solo un administrador puede actualizar",
+        }[e.message] || e.message) +
+        "</b>";
+    }
+  };
+})();
