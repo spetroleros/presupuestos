@@ -104,6 +104,27 @@ ol li{margin-bottom:6px}
 .hoja .pie{margin-top:24px;font-size:10pt;color:#333;border-top:1px solid #ccc;padding-top:8px}
 .hoja .marca svg,.hoja th,.hoja .hd{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .f2{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+/* ---- módulo artículos ---- */
+.seg{display:flex;gap:0;border:2px solid var(--azul);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0;min-height:42px;background:transparent;color:var(--azul)}
+.seg button.on{background:#213b8b;color:#fff}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}
+.kpi{background:var(--card);border-radius:12px;padding:12px 14px;border-left:5px solid #00a36f;text-align:left;border-top:0;border-right:0;border-bottom:0;min-height:0;font-weight:400;cursor:pointer}
+.kpi.bad{border-left-color:var(--bad)}.kpi.az{border-left-color:#213b8b}
+.kpi .big{font-size:30px;color:var(--azul);display:block}.kpi.bad .big{color:var(--bad)}
+.kpi .mut{font-size:13px}
+.arts{width:100%;border-collapse:collapse}.arts th{font-size:13px;color:var(--mut);text-align:left;padding:6px;border-bottom:2px solid var(--azul);white-space:nowrap}
+.arts td{padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:middle}.arts .n{text-align:right;white-space:nowrap}
+.arts input,.arts select{min-height:36px;padding:4px 6px;font-size:14px}.arts input{width:76px;text-align:right}.arts select{width:170px}
+.lnk{background:none;border:0;padding:0;min-height:0;color:var(--ink);font-weight:600;text-align:left;cursor:pointer;font-size:15px}
+.lnk:hover{color:var(--azul);text-decoration:underline}
+.cl{display:none}@media(max-width:700px){.cl{display:inline}}
+.up{color:var(--bad);font-weight:600}.dn{color:#00a36f;font-weight:600}
+.grp{margin-bottom:16px}.grp h3{margin:0 0 8px;font:800 18px Archivo,sans-serif;color:var(--azul)}
+dialog{border:0;border-radius:14px;padding:0;width:min(640px,94vw);background:var(--bg);color:var(--ink);border-top:6px solid #00a36f}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+dialog .in{padding:18px;max-height:80vh;overflow:auto}
+@media(max-width:700px){.arts thead{display:none}.arts tr{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:8px 0;border-bottom:1px solid var(--line)}.arts td{border:0;padding:2px 0}.arts td.nm{grid-column:1/-1}.arts td.hm{display:none}}
 </style>
 </head>
 <body>
@@ -112,6 +133,7 @@ ol li{margin-bottom:6px}
   <nav id="nav" hidden>
     <button data-v="nuevo" class="on">Nuevo</button>
     <button data-v="historial">Historial</button>
+    <button data-v="articulos">Artículos</button>
     <button data-v="datos">Precios</button>
     <button data-v="usuarios" id="navUsu" hidden>Usuarios</button>
   </nav>
@@ -188,6 +210,57 @@ ol li{margin-bottom:6px}
       <input id="histBuscar" placeholder="Buscar por cliente, número o vendedor" style="max-width:320px;margin-left:auto">
     </div>
     <div id="histWrap"></div>
+  </section>
+
+  <section id="v-articulos" hidden>
+    <div class="row" style="margin-bottom:12px">
+      <h2 style="font-size:28px">Artículos</h2>
+      <div class="seg" id="artTabs" style="margin-left:auto"><button data-t="lista" class="on">Lista</button><button data-t="reponer">Reponer</button><button data-t="aumentos">Aumentos</button></div>
+    </div>
+    <div class="kpis" id="artKpis"></div>
+    <div id="artAviso" class="box mut" hidden></div>
+
+    <div id="art-lista">
+      <div class="box f2">
+        <div><label for="aBus">Buscar</label><input id="aBus" placeholder="Nombre o código"></div>
+        <div><label for="aProv">Proveedor</label><select id="aProv"></select></div>
+        <div><label for="aRub">Rubro</label><select id="aRub"></select></div>
+        <div><label for="aEst">Mostrar</label><select id="aEst"><option value="">Todos</option><option value="sin">Sin stock</option><option value="bajo">Bajo el mínimo</option><option value="nomin">Sin mínimo cargado</option><option value="mov">Con salida en 30 días</option><option value="aum">Con cambio de precio</option></select></div>
+      </div>
+      <div class="box" id="artBulk" hidden>
+        <div class="row"><b id="bulkN"></b>
+          <span class="mut">Stock mínimo</span><input id="bulkMin" type="number" min="0" step="any" inputmode="decimal" style="width:100px">
+          <button id="bulkMinBtn">Aplicar mínimo</button>
+          <span class="mut">Rubro</span><select id="bulkRub" style="width:190px"></select>
+          <button id="bulkRubBtn">Aplicar rubro</button>
+        </div>
+      </div>
+      <div class="box"><div class="scroll" id="artTabla"></div></div>
+    </div>
+
+    <div id="art-reponer" hidden>
+      <div class="box">
+        <p style="margin-top:0">Artículos con stock en el mínimo o por debajo, agrupados por proveedor. La cantidad sugerida alcanza para llegar al <b>doble del mínimo</b>, o a lo que salió en los últimos 30 días si es mayor. La podés cambiar.</p>
+        <label class="row" style="font-weight:400"><input type="checkbox" id="repSin" style="width:auto;min-height:0"> Sumar también los artículos sin stock que no tienen mínimo cargado</label>
+      </div>
+      <div id="repWrap"></div>
+    </div>
+
+    <div id="art-aumentos" hidden>
+      <div class="box">
+        <p style="margin-top:0">Calculá cómo quedan los precios con un aumento. Los precios se cambian en D&amp;D Soft: descargá la lista, cargala allá y después tocá <b>Actualizar precios SP</b>.</p>
+        <div class="f2">
+          <div><label for="auProv">Proveedor</label><select id="auProv"></select></div>
+          <div><label for="auRub">Rubro</label><select id="auRub"></select></div>
+          <div><label for="auBus">Contiene</label><input id="auBus" placeholder="Ej: chapa n25"></div>
+          <div><label for="auPct">Aumento %</label><input id="auPct" type="number" step="any" inputmode="decimal" value="0"></div>
+          <div><label for="auRed">Redondear a</label><select id="auRed"><option value="1">$1</option><option value="10">$10</option><option value="100" selected>$100</option><option value="1000">$1.000</option></select></div>
+        </div>
+        <div class="row" style="margin-top:12px"><span class="mut" id="auRes"></span><button id="auCsv" style="margin-left:auto">⬇️ Descargar Excel</button><button id="auPrint" class="pri">🖨️ Imprimir lista</button></div>
+      </div>
+      <div class="box"><div class="scroll" id="auTabla"></div></div>
+    </div>
+    <dialog id="dlgArt"><div class="in" id="dlgIn"></div></dialog>
   </section>
 
   <section id="v-datos" hidden>
@@ -451,8 +524,123 @@ $('#btnImprimir').addEventListener('click',async()=>{
 $('#favDD').href=BMDD;$('#favSync').href=BM;
 document.querySelectorAll('.fav').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();toast('No lo toques: arrastralo a la barra de favoritos')}));
 
+/* ---------- artículos ---------- */
+const RUBROS=[['Chapas',/^(chapa|acanala|cumbrera|cenefa|babeta|canaleta)/],['Caños y tubos',/^(tubo|tubing|cano|poste)/],['Perfiles y planchuelas',/^(planchuela|angulo|perfil|estructural|omega|upn|ipn|planchuel)/],['Hierros y mallas',/^(hierro|malla|varilla|alambron|metal|fierro)/],['Alambres',/^(alambre|torniqueta)/],['Pinturas',/^(pintura|lac|esmalte|convertidor|antioxido|sorbalok|diluyente|thinner|aguarras)/],['Soldadura y corte',/^(electrodo|disco)/],['Construcción en seco',/^(placa|osb|solera|montante|masilla|cinta|enduido|cementicia|cantonera|travesano|pastina|espuma|pegamento)/],['Fijaciones',/^(tornillo|tarugo|bulon|clavo|remache)/]];
+const rubroAuto=n=>{const s=norm(n);for(const[r,re]of RUBROS)if(re.test(s))return r;return'Otros'};
+let arts=[],artMeta={},artTab='lista',artCargado=false;
+const esAdmin=()=>yo&&yo.rol==='admin';
+const num=v=>v==null||v===''?null:+v;
+const fmtN=n=>(Math.round(n*100)/100).toLocaleString('es-AR');
+const fFecha=f=>f?new Date(f).toLocaleDateString('es-AR',{day:'2-digit',month:'2-digit',year:'2-digit'}):'';
+async function cargarArts(){
+  if(!artCargado)$('#artTabla').innerHTML='<div class="mut">Cargando…</div>';
+  try{const r=await rpc('articulos',{p_token:token});artMeta=r;arts=(r.articulos||[]).map(a=>({...a,stock:+a.stock,precio:+a.precio,neto:+a.neto,min:num(a.min),sal30:+a.sal30||0,rub:a.rubro||rubroAuto(a.nom),_n:norm(a.cod+' '+a.nom)}));artCargado=true;
+    llenarFiltros();renderArts()}
+  catch(e){if(e.code!=='SESION_VENCIDA')$('#artTabla').innerHTML='<div class="empty">No pude cargar los artículos. Revisá la conexión.</div>'}}
+const bajo=a=>a.min!=null&&a.stock<=a.min;
+const cambio=a=>a.ultAnt!=null&&+a.ultAnt>0?(a.precio/+a.ultAnt-1)*100:null;
+function opciones(sel,vals,todos){const v=sel.value;sel.innerHTML=(todos?`<option value="">${todos}</option>`:'')+vals.map(x=>`<option value="${esc(x)}">${esc(x||'Sin proveedor')}</option>`).join('');if([...sel.options].some(o=>o.value===v))sel.value=v}
+function listaRubros(){return[...new Set([...RUBROS.map(r=>r[0]),'Otros',...arts.map(a=>a.rub)])]}
+function llenarFiltros(){
+  const provs=[...new Set(arts.map(a=>a.prov||''))].sort((a,b)=>!a?1:!b?-1:a.localeCompare(b));
+  opciones($('#aProv'),provs,'Todos');opciones($('#auProv'),provs,'Todos');
+  const rubs=listaRubros().filter(r=>arts.some(a=>a.rub===r));opciones($('#aRub'),rubs,'Todos');opciones($('#auRub'),rubs,'Todos');
+  opciones($('#bulkRub'),listaRubros(),'');
+}
+function renderKpis(){
+  const sin=arts.filter(a=>a.stock<=0).length,b=arts.filter(a=>bajo(a)&&a.stock>0).length,conMin=arts.filter(a=>a.min!=null).length,mov=arts.filter(a=>a.sal30>0).length;
+  const f=artMeta.sync&&artMeta.sync.fecha;
+  $('#artKpis').innerHTML=`<button class="kpi az" data-k=""><span class="big">${arts.length}</span><span class="mut">artículos · act. ${esc(f?new Date(f).toLocaleDateString('es-AR'):'—')}</span></button>
+  <button class="kpi bad" data-k="sin"><span class="big">${sin}</span><span class="mut">sin stock</span></button>
+  <button class="kpi bad" data-k="bajo"><span class="big">${b}</span><span class="mut">bajo el mínimo${conMin?'':' (cargá mínimos)'}</span></button>
+  <button class="kpi" data-k="mov"><span class="big">${mov}</span><span class="mut">con salida en 30 días</span></button>`;
+  const av=$('#artAviso');av.hidden=!!artMeta.desde;av.textContent='El historial de precios y de salidas de stock arranca con la próxima vez que se toque "Actualizar precios SP" en D&D Soft. Conviene hacerlo todos los días para que las salidas y los aumentos queden registrados.';
+}
+$('#artKpis').addEventListener('click',e=>{const k=e.target.closest('[data-k]');if(!k)return;$('#aEst').value=k.dataset.k;$('#aBus').value='';$('#aProv').value='';$('#aRub').value='';tabArt('lista');renderArts()});
+function filtrarLista(){const q=norm($('#aBus').value),pv=$('#aProv').value,rb=$('#aRub').value,es=$('#aEst').value,pvOn=$('#aProv').selectedIndex>0;
+  return arts.filter(a=>(!q||q.split(' ').every(t=>a._n.includes(t)))&&(!pvOn||(a.prov||'')===pv)&&(!rb||a.rub===rb)&&
+    (!es||(es==='sin'&&a.stock<=0)||(es==='bajo'&&bajo(a))||(es==='nomin'&&a.min==null)||(es==='mov'&&a.sal30>0)||(es==='aum'&&a.ultF)))}
+function renderArts(){renderKpis();if(artTab==='lista')renderLista();else if(artTab==='reponer')renderReponer();else renderAum()}
+function renderLista(){const L=filtrarLista(),adm=esAdmin();
+  $('#artBulk').hidden=!adm||!L.length;$('#bulkN').textContent=`A los ${L.length} que se ven:`;
+  if(!L.length){$('#artTabla').innerHTML='<div class="empty">No hay artículos con ese filtro.</div>';return}
+  const rubOpts=listaRubros();
+  $('#artTabla').innerHTML=`<table class="arts"><thead><tr><th>Artículo</th><th class="hm">Proveedor</th><th>Rubro</th><th class="n">Stock</th><th class="n">Mínimo</th><th class="n">Salió 30 d</th><th class="n">Precio</th><th class="n">Últ. cambio</th></tr></thead><tbody>${L.map(a=>{const c=cambio(a);
+    return`<tr><td class="nm"><button class="lnk" data-det="${esc(a.id)}">${esc(a.nom)}</button><div class="mut">Cód. ${esc(a.cod)}</div></td>
+    <td class="hm mut">${esc(a.prov||'—')}</td>
+    <td>${adm?`<select data-rub="${esc(a.id)}" aria-label="Rubro">${rubOpts.map(r=>`<option${r===a.rub?' selected':''}>${esc(r)}</option>`).join('')}</select>`:`<span class="tag">${esc(a.rub)}</span>`}</td>
+    <td class="n"><span class="cl mut">Stock </span><span class="tag${a.stock<=0||bajo(a)?' bad':''}">${esc(fmtN(a.stock))}</span></td>
+    <td class="n"><span class="cl mut">Mín. </span>${adm?`<input type="number" min="0" step="any" inputmode="decimal" data-min="${esc(a.id)}" value="${a.min??''}" placeholder="—" aria-label="Stock mínimo">`:esc(a.min??'—')}</td>
+    <td class="n"><span class="cl mut">Salió 30 d </span>${a.sal30?esc(fmtN(a.sal30)):'<span class="mut">—</span>'}</td>
+    <td class="n"><b>${fmt(a.precio)}</b></td>
+    <td class="n">${a.ultF?`<span class="${c>0?'up':'dn'}">${c>0?'+':''}${esc(c.toFixed(1))}%</span><div class="mut">${esc(fFecha(a.ultF))}</div>`:'<span class="mut">—</span>'}</td></tr>`}).join('')}</tbody></table>`}
+['#aBus','#aProv','#aRub','#aEst'].forEach(s=>$(s).addEventListener(s==='#aBus'?'input':'change',renderLista));
+async function setExtra(ids,p){try{await rpc('articulos_extra_set',{p_token:token,p_ids:ids,p});
+  arts.forEach(a=>{if(ids.includes(a.id)){if('min'in p)a.min=num(p.min);if('rubro'in p)a.rub=p.rubro||rubroAuto(a.nom)}});return true}catch(e){toast(err(e));return false}}
+$('#artTabla').addEventListener('change',async e=>{const m=e.target.dataset.min,r=e.target.dataset.rub;
+  if(m!=null){if(await setExtra([m],{min:e.target.value}))renderKpis(),toast('Mínimo guardado')}
+  if(r!=null){if(await setExtra([r],{rubro:e.target.value}))toast('Rubro guardado')}});
+$('#bulkMinBtn').addEventListener('click',async()=>{const L=filtrarLista();const v=$('#bulkMin').value;if(v===''){toast('Escribí el mínimo');return}
+  if(!confirmar(`Poner mínimo ${v} a ${L.length} artículos`))return;if(await setExtra(L.map(a=>a.id),{min:v})){renderArts();toast('Mínimo aplicado a '+L.length)}});
+$('#bulkRubBtn').addEventListener('click',async()=>{const L=filtrarLista();const v=$('#bulkRub').value;if(!v){toast('Elegí el rubro');return}
+  if(!confirmar(`Pasar ${L.length} artículos al rubro ${v}`))return;if(await setExtra(L.map(a=>a.id),{rubro:v})){llenarFiltros();renderArts();toast('Rubro aplicado a '+L.length)}});
+function confirmar(t){const b=$('#artBulk');if(b.dataset.ok===t){b.dataset.ok='';return true}b.dataset.ok=t;toast('Tocá de nuevo para confirmar: '+t);setTimeout(()=>{if(b.dataset.ok===t)b.dataset.ok=''},5000);return false}
+
+/* detalle */
+$('#artTabla').addEventListener('click',async e=>{const id=e.target.dataset.det;if(!id)return;const a=arts.find(x=>x.id===id);if(!a)return;const d=$('#dlgArt');
+  $('#dlgIn').innerHTML=`<div class="row"><h2 style="font-size:22px;color:var(--azul)">${esc(a.nom)}</h2><button id="dlgX" style="margin-left:auto">Cerrar</button></div><div class="mut">Cód. ${esc(a.cod)} · ${esc(a.prov||'Sin proveedor')} · ${esc(a.rub)}</div>
+  <div class="kpis" style="margin-top:12px"><div class="kpi az"><span class="big">${fmt(a.precio)}</span><span class="mut">precio final · neto ${fmt(a.neto)}</span></div><div class="kpi${a.stock<=0||bajo(a)?' bad':''}"><span class="big">${esc(fmtN(a.stock))}</span><span class="mut">stock · mínimo ${esc(a.min??'—')}</span></div></div>
+  <h3 style="margin:6px 0">Historial</h3><div id="dlgH" class="mut">Cargando…</div>`;
+  d.showModal();$('#dlgX').onclick=()=>d.close();
+  try{const h=await rpc('articulo_hist',{p_token:token,p_id:id});
+    $('#dlgH').outerHTML=h.length?`<table class="hist"><thead><tr><th>Fecha</th><th>Precio</th><th>Stock</th></tr></thead><tbody>${h.map(x=>{const pc=x.precioAnt!=null&&+x.precio!==+x.precioAnt,sc=x.stockAnt!=null&&+x.stock!==+x.stockAnt,v=pc&&+x.precioAnt>0?(x.precio/x.precioAnt-1)*100:null;
+      return`<tr><td>${esc(new Date(x.fecha).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short'}))}</td><td>${x.precioAnt==null?'Alta '+fmt(x.precio):pc?`${fmt(x.precioAnt)} → <b>${fmt(x.precio)}</b>${v!=null?` <span class="${v>0?'up':'dn'}">${v>0?'+':''}${v.toFixed(1)}%</span>`:''}`:'<span class="mut">=</span>'}</td><td>${sc?`${esc(fmtN(x.stockAnt))} → <b>${esc(fmtN(x.stock))}</b>`:'<span class="mut">=</span>'}</td></tr>`}).join('')}</tbody></table>`:'<div class="mut" id="dlgH">Sin movimientos registrados todavía.</div>'}
+  catch(x){$('#dlgH').textContent='No pude cargar el historial.'}});
+$('#dlgArt').addEventListener('click',e=>{if(e.target.id==='dlgArt')e.target.close()});
+
+/* reponer */
+let repCant={};
+function sugerido(a){const m=a.min??0;return Math.max(Math.ceil(m*2-a.stock),Math.ceil(a.sal30-a.stock),1)}
+function renderReponer(){
+  const conMin=arts.some(a=>a.min!=null);if(!conMin&&!$('#repSin').dataset.toc)$('#repSin').checked=true;
+  const L=arts.filter(a=>bajo(a)||($('#repSin').checked&&a.min==null&&a.stock<=0));
+  if(!L.length){$('#repWrap').innerHTML=`<div class="empty">${conMin?'No hay nada para reponer. Todo está por encima del mínimo.':'Todavía no cargaste stock mínimo. Hacelo en <b>Lista</b>: filtrá por proveedor o rubro y usá <b>Aplicar mínimo</b>.'}</div>`;return}
+  const g={};L.forEach(a=>(g[a.prov||'']=g[a.prov||'']||[]).push(a));
+  $('#repWrap').innerHTML=Object.keys(g).sort((a,b)=>!a?1:!b?-1:g[b].length-g[a].length).map(p=>`<div class="box grp"><div class="row"><h3>${esc(p||'Sin proveedor')}</h3><span class="mut">${g[p].length} artículos</span>
+    <button data-copy="${esc(p)}" style="margin-left:auto">Copiar pedido</button><a class="wa" style="width:auto;min-height:44px;padding:0 16px;font-size:15px" target="_blank" rel="noopener" data-wa="${esc(p)}" href="#">Enviar por WhatsApp</a></div>
+    <table class="arts"><thead><tr><th>Artículo</th><th class="n">Stock</th><th class="n">Mínimo</th><th class="n">Salió 30 d</th><th class="n">Pedir</th></tr></thead><tbody>${g[p].map(a=>`<tr><td class="nm"><b>${esc(a.nom)}</b><div class="mut">Cód. ${esc(a.cod)}</div></td><td class="n"><span class="tag bad">${esc(fmtN(a.stock))}</span></td><td class="n">${esc(a.min??'—')}</td><td class="n">${a.sal30?esc(fmtN(a.sal30)):'—'}</td><td class="n"><input type="number" min="0" step="any" inputmode="decimal" data-rc="${esc(a.id)}" value="${esc(repCant[a.id]??sugerido(a))}" aria-label="Cantidad a pedir"></td></tr>`).join('')}</tbody></table></div>`).join('');
+  $('#repWrap')._g=g;actWa()}
+function textoPedido(p){const g=$('#repWrap')._g||{};const L=(g[p]||[]).map(a=>[a,+(repCant[a.id]??sugerido(a))]).filter(x=>x[1]>0);
+  return['Hola! Les paso un pedido de SPetroleros (Barda del Medio):','',...L.map(([a,c])=>`▪️ ${fmtN(c)} x ${a.nom}`),'','Gracias!'].join('\n')}
+function actWa(){document.querySelectorAll('#repWrap [data-wa]').forEach(a=>a.href='https://wa.me/?text='+encodeURIComponent(textoPedido(a.dataset.wa)))}
+$('#repWrap').addEventListener('input',e=>{const id=e.target.dataset.rc;if(id){repCant[id]=e.target.value===''?0:+e.target.value;actWa()}});
+$('#repWrap').addEventListener('click',async e=>{const p=e.target.dataset.copy;if(p==null)return;try{await navigator.clipboard.writeText(textoPedido(p));toast('Pedido copiado')}catch(x){toast('No pude copiar')}});
+$('#repSin').addEventListener('change',e=>{e.target.dataset.toc='1';renderReponer()});
+
+/* aumentos */
+function filtrarAum(){const pvOn=$('#auProv').selectedIndex>0,pv=$('#auProv').value,rb=$('#auRub').value,q=norm($('#auBus').value);
+  return arts.filter(a=>(!pvOn||(a.prov||'')===pv)&&(!rb||a.rub===rb)&&(!q||q.split(' ').every(t=>a._n.includes(t))))}
+function nuevoPrecio(a){const pct=parseFloat(String($('#auPct').value).replace(',','.'))||0,r=+$('#auRed').value||1;return Math.round(a.precio*(1+pct/100)/r)*r}
+const netoDe=(a,p)=>a.precio>0&&a.neto>0?p*a.neto/a.precio:p/1.21;
+function renderAum(){const L=filtrarAum();const tot=L.reduce((s,a)=>s+a.precio,0),totN=L.reduce((s,a)=>s+nuevoPrecio(a),0);
+  $('#auRes').textContent=L.length?`${L.length} artículos · suba promedio real ${tot?((totN/tot-1)*100).toFixed(1):0}% con el redondeo`:'';
+  $('#auTabla').innerHTML=L.length?`<table class="arts"><thead><tr><th>Artículo</th><th class="n">Actual</th><th class="n">Nuevo</th><th class="n">Neto nuevo (sin IVA)</th><th class="n hm">Diferencia</th></tr></thead><tbody>${L.map(a=>{const n=nuevoPrecio(a);return`<tr><td class="nm"><b>${esc(a.nom)}</b><div class="mut">Cód. ${esc(a.cod)} · ${esc(a.prov||'Sin proveedor')}</div></td><td class="n"><span class="cl mut">Actual </span>${fmt(a.precio)}</td><td class="n"><span class="cl mut">Nuevo </span><b>${fmt(n)}</b></td><td class="n"><span class="cl mut">Neto sin IVA </span>${esc(netoDe(a,n).toLocaleString('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2}))}</td><td class="n hm ${n>a.precio?'up':n<a.precio?'dn':'mut'}">${n>a.precio?'+':''}${fmt(n-a.precio)}</td></tr>`}).join('')}</tbody></table>`:'<div class="empty">Elegí un proveedor o rubro.</div>'}
+['#auProv','#auRub','#auRed'].forEach(s=>$(s).addEventListener('change',renderAum));['#auBus','#auPct'].forEach(s=>$(s).addEventListener('input',renderAum));
+function tituloAum(){return['Aumento '+($('#auPct').value||0)+'%',$('#auProv').selectedIndex>0?($('#auProv').value||'Sin proveedor'):'',$('#auRub').value].filter(Boolean).join(' - ')}
+$('#auCsv').addEventListener('click',()=>{const L=filtrarAum();if(!L.length)return;const n2=v=>v.toFixed(2).replace('.',',');const q=s=>'"'+String(s).replace(/"/g,'""')+'"';
+  const rows=[['Código','Artículo','Proveedor','Rubro','Precio actual','Precio nuevo','Neto nuevo sin IVA'],...L.map(a=>{const n=nuevoPrecio(a);return[a.cod,a.nom,a.prov,a.rub,n2(a.precio),n2(n),n2(netoDe(a,n))]})];
+  const b=new Blob(['﻿'+rows.map(r=>r.map(q).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'});const u=URL.createObjectURL(b);const l=document.createElement('a');l.href=u;l.download=tituloAum().replace(/[^\w\s.-]/g,'')+'.csv';document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)});
+$('#auPrint').addEventListener('click',()=>{const L=filtrarAum();if(!L.length)return;
+  $('#hoja').innerHTML=`<div class="hd"><div class="marca"><b>${esc(cor.nombre||'SPetroleros')}</b></div><div class="nro"><div>${esc(tituloAum())}</div><div>${esc(new Date().toLocaleDateString('es-AR'))}</div></div></div>
+  <table style="margin-top:12px"><thead><tr><th>Cód.</th><th>Artículo</th><th class="n">Actual</th><th class="n">Nuevo</th><th class="n">Neto nuevo</th></tr></thead><tbody>${L.map(a=>{const n=nuevoPrecio(a);return`<tr><td>${esc(a.cod)}</td><td>${esc(a.nom)}</td><td class="n">${fmt(a.precio)}</td><td class="n"><b>${fmt(n)}</b></td><td class="n">${esc(netoDe(a,n).toLocaleString('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2}))}</td></tr>`}).join('')}</tbody></table>`;
+  const t=document.title;document.title=tituloAum();setTimeout(()=>{window.print();document.title=t},150)});
+
+function tabArt(t){artTab=t;document.querySelectorAll('#artTabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));['lista','reponer','aumentos'].forEach(x=>$('#art-'+x).hidden=x!==t);renderArts()}
+$('#artTabs').addEventListener('click',e=>{if(e.target.dataset.t)tabArt(e.target.dataset.t)});
+
 /* ---------- vistas ---------- */
-function ver(v){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));['nuevo','historial','datos','usuarios'].forEach(x=>$('#v-'+x).hidden=x!==v);
+function ver(v){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));['nuevo','historial','articulos','datos','usuarios'].forEach(x=>$('#v-'+x).hidden=x!==v);
+  if(v==='articulos')cargarArts();
   if(v==='historial')cargarHist();if(v==='datos'){renderInfo();cargarCatalogo()}if(v==='usuarios')cargarUsuarios();window.scrollTo(0,0)}
 $('#nav').addEventListener('click',e=>{if(e.target.dataset.v)ver(e.target.dataset.v)});
 
