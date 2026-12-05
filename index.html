@@ -406,6 +406,11 @@ dialog .in{padding:18px;max-height:80vh;overflow:auto}
       </ol>
       <details class="mut"><summary>¿No podés arrastrarlo?</summary><div class="row" style="margin-top:6px"><button id="btnCopBm">Copiar código</button><span id="bmEstado"></span></div></details>
     </div>
+    <div class="box" id="bakBox" hidden>
+      <h2 style="font-size:20px;margin-bottom:4px">Copia de seguridad</h2>
+      <p class="mut" style="margin-top:0">Baja todo lo que guarda la app: presupuestos, pagos, entregas, compras, proveedores, clientes, artículos y ventas. Además, todos los domingos a la noche se guarda una copia automática en tu Google Drive, en la carpeta <b>Copias de seguridad SPetroleros</b>.</p>
+      <div class="row"><button class="pri" id="bakXls">Descargar Excel</button><button id="bakJson">Descargar copia completa (para restaurar)</button><span class="mut" id="bakMsg"></span></div>
+    </div>
     <div class="box" id="corBox" hidden>
       <h2 style="font-size:20px;margin-bottom:4px">Datos del corralón para imprimir</h2>
       <p class="mut" style="margin-top:0">Aparecen arriba de cada presupuesto impreso.</p>
@@ -492,7 +497,7 @@ $('#btnSalir').addEventListener('click',()=>salir(false));
 async function entrar(){
   yo=await rpc('yo',{p_token:token});
   $('#v-login').hidden=true;$('#app').hidden=false;$('#nav').hidden=false;$('#who').hidden=false;
-  $('#whoName').textContent=yo.nombre;$('#navUsu').hidden=yo.rol!=='admin';$('#navVen').hidden=yo.rol!=='admin';$('#navCom').hidden=yo.rol!=='admin';$('#syncBox').hidden=yo.rol!=='admin';$('#corBox').hidden=yo.rol!=='admin';cargarCorralon();
+  $('#whoName').textContent=yo.nombre;$('#navUsu').hidden=yo.rol!=='admin';$('#navVen').hidden=yo.rol!=='admin';$('#navCom').hidden=yo.rol!=='admin';$('#syncBox').hidden=yo.rol!=='admin';$('#corBox').hidden=yo.rol!=='admin';$('#bakBox').hidden=yo.rol!=='admin';cargarCorralon();
   await cargarCatalogo();ver('nuevo');
 }
 
@@ -1199,6 +1204,18 @@ function formProv(p){p=p||{rubros:[],activo:true};const R=[...RUBROS.map(r=>r[0]
     rubros:[...$('#fProv').querySelectorAll('fieldset input:checked')].map(i=>i.value)}});provs=await rpc('proveedores_listar',{p_token:token});d.close();renderProvs();renderComKpis();toast('Proveedor guardado')}catch(x){toast(x.message==='FALTA_NOMBRE'?'Falta el nombre':err(x))}}}
 $('#provWrap').addEventListener('click',e=>{const b=e.target.closest('[data-pe]');if(b)formProv(provPorId(b.dataset.pe))});
 $('#provNuevo').addEventListener('click',()=>formProv());
+/* copia de seguridad */
+async function bajarBackup(tipo){const m=$('#bakMsg');m.textContent='Preparando…';
+  try{const d=await rpc('backup_exportar',{p_token:token});const f=new Date().toISOString().slice(0,10),nom='Copia SPetroleros '+f;
+    if(tipo==='json'){const b=new Blob([JSON.stringify(d)],{type:'application/json'});descargar(b,nom+'.json')}
+    else{if(!window.XLSX){await new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';sc.onload=ok;sc.onerror=()=>no(new Error('No pude cargar el generador de Excel'));document.head.append(sc)})}
+      const wb=XLSX.utils.book_new();const NOM={presupuestos:'Presupuestos',pagos:'Pagos',entregas:'Entregas',compras:'Compras',proveedores:'Proveedores',articulos_extra:'Articulos (min y rubro)',clientes:'Clientes',productos:'Articulos',articulos_hist:'Historial precios',ventas_dia:'Ventas por dia',ventas_doc:'Comprobantes',config:'Config',usuarios:'Usuarios'};
+      for(const[k,t]of Object.entries(NOM)){const L=(d[k]||[]).map(r=>{const o={};for(const[c,v]of Object.entries(r)){let x=v!=null&&typeof v==='object'?JSON.stringify(v):v;if(c==='firma'&&x)x='(firma: está en la copia completa)';if(typeof x==='string'&&x.length>32000)x=x.slice(0,32000)+'…';o[c]=x}return o});
+        XLSX.utils.book_append_sheet(wb,L.length?XLSX.utils.json_to_sheet(L):XLSX.utils.aoa_to_sheet([['Sin datos']]),t.slice(0,31))}
+      descargar(new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),nom+'.xlsx')}
+    m.textContent='Listo: revisá tus descargas.'}catch(e){m.textContent=e.code?err(e):e.message}}
+function descargar(b,n){const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
+$('#bakXls').addEventListener('click',()=>bajarBackup('xls'));$('#bakJson').addEventListener('click',()=>bajarBackup('json'));
 function ver(v){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));['nuevo','historial','articulos','clientes','entregas','ventas','compras','datos','usuarios'].forEach(x=>$('#v-'+x).hidden=x!==v);
   if(v==='ventas')cargarVentas();if(v==='compras')cargarCompras();
   if(v==='articulos')cargarArts();
