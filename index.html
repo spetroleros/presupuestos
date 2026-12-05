@@ -77,6 +77,10 @@ ol li{margin-bottom:6px}
 .vgraf .ax{font:12px Archivo,sans-serif;fill:var(--mut)}.vgraf .gl{stroke:var(--line);stroke-width:1}
 .vtip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);padding:6px 10px;border-radius:8px;font-size:13px;white-space:nowrap;transform:translate(-50%,-110%);z-index:2}
 #venKpis .big{font-size:clamp(22px,5.4vw,30px);overflow-wrap:anywhere}
+#dlgCom{width:min(980px,96vw)}
+.cq{width:84px!important;text-align:right}.cp{width:110px!important;text-align:right}
+.best{background:rgba(0,163,111,.14)}.chip{display:inline-flex;align-items:center;gap:4px;font-size:12px;padding:1px 7px;border-radius:5px;border:1px solid var(--line);margin:2px 4px 0 0}
+.est-Borrador{background:var(--line)}.est-Cotizando,.est-Enviado{background:#213b8b;color:#fff}.est-Recibido{background:#00a36f;color:#fff}.est-Recibidoparcial{background:#e0a100;color:#fff}.est-Anulado,.est-Adjudicada{background:var(--mut);color:#fff}
 .pbar{height:6px;border-radius:3px;background:#00a36f;margin-top:4px}
 </style>
 <style>
@@ -149,6 +153,7 @@ dialog .in{padding:18px;max-height:80vh;overflow:auto}
     <button data-v="clientes">Clientes</button>
     <button data-v="entregas">Entregas</button>
     <button data-v="ventas" id="navVen" hidden>Ventas</button>
+    <button data-v="compras" id="navCom" hidden>Compras</button>
     <button data-v="datos">Precios</button>
     <button data-v="usuarios" id="navUsu" hidden>Usuarios</button>
   </nav>
@@ -347,6 +352,36 @@ dialog .in{padding:18px;max-height:80vh;overflow:auto}
       </div>
     </div>
   </section>
+  <section id="v-compras" hidden>
+    <div class="row" style="margin-bottom:12px">
+      <h2 style="font-size:28px">Compras</h2>
+      <div class="seg" id="comTabs" style="margin-left:auto"><button data-t="sug" class="on">Sugerido</button><button data-t="ped">Pedidos</button><button data-t="prov">Proveedores</button></div>
+    </div>
+    <div class="kpis" id="comKpis"></div>
+    <div id="comAviso" class="box mut" hidden></div>
+    <div id="com-sug">
+      <div class="box">
+        <div class="f2">
+          <div><label for="cDias">Días a cubrir</label><input id="cDias" type="number" min="1" step="1" inputmode="numeric"></div>
+          <div><label for="cSeg">Stock de seguridad (%)</label><input id="cSeg" type="number" min="0" step="5" inputmode="numeric"></div>
+          <div><label for="cVer">Mostrar</label><select id="cVer"><option value="pedir">Solo lo que hay que pedir</option><option value="ventas">Todo lo que se vendió en 90 días</option><option value="todo">Todos los artículos</option></select></div>
+          <div><label for="cBus">Buscar</label><input id="cBus" placeholder="Artículo o código"></div>
+        </div>
+        <label class="row" style="font-weight:400;margin-top:10px"><input type="checkbox" id="cNeg" style="width:auto;min-height:0"> Sumar al pedido lo vendido sin stock (stock negativo)</label>
+        <p class="mut" style="margin-bottom:0">Se calcula con las ventas de D&amp;D de los últimos 90 días en tres tramos de 30 (pesan 20%, 30% y 50%, el más reciente más). A pedir = venta diaria × días a cubrir + seguridad − stock − lo que ya está pedido. Los montos son a <b>precio de venta</b>.</p>
+      </div>
+      <div id="sugWrap"></div>
+    </div>
+    <div id="com-ped" hidden>
+      <div class="box row"><label class="row" style="font-weight:400"><input type="checkbox" id="pedTodos" style="width:auto;min-height:0"> Mostrar también recibidos, anulados y cotizaciones cerradas</label></div>
+      <div class="box"><div class="scroll" id="pedWrap"></div></div>
+    </div>
+    <div id="com-prov" hidden>
+      <div class="box row"><p class="mut" style="margin:0;flex:1;min-width:220px">Asigná a cada proveedor los <b>rubros</b> que te vende. Si un rubro tiene varios proveedores, esos artículos van a <b>"A cotizar"</b> para comparar precios.</p><button class="pri" id="provNuevo">+ Proveedor</button></div>
+      <div class="box"><div class="scroll" id="provWrap"></div></div>
+    </div>
+    <dialog id="dlgCom"><div class="in" id="dlgComIn"></div></dialog>
+  </section>
   <section id="v-datos" hidden>
     <h2 style="font-size:28px;margin-bottom:12px">Precios y clientes</h2>
     <div class="box" id="datosInfo">Cargando…</div>
@@ -455,7 +490,7 @@ $('#btnSalir').addEventListener('click',()=>salir(false));
 async function entrar(){
   yo=await rpc('yo',{p_token:token});
   $('#v-login').hidden=true;$('#app').hidden=false;$('#nav').hidden=false;$('#who').hidden=false;
-  $('#whoName').textContent=yo.nombre;$('#navUsu').hidden=yo.rol!=='admin';$('#navVen').hidden=yo.rol!=='admin';$('#syncBox').hidden=yo.rol!=='admin';$('#corBox').hidden=yo.rol!=='admin';cargarCorralon();
+  $('#whoName').textContent=yo.nombre;$('#navUsu').hidden=yo.rol!=='admin';$('#navVen').hidden=yo.rol!=='admin';$('#navCom').hidden=yo.rol!=='admin';$('#syncBox').hidden=yo.rol!=='admin';$('#corBox').hidden=yo.rol!=='admin';cargarCorralon();
   await cargarCatalogo();ver('nuevo');
 }
 
@@ -954,8 +989,194 @@ $('#venPer').addEventListener('click',e=>{const b=e.target.closest('[data-p]');i
 $('#venAgr').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;venAgr=b.dataset.a;document.querySelectorAll('#venAgr button').forEach(x=>x.classList.toggle('on',x===b));renderVenTabla()});
 $('#venBus').addEventListener('input',renderVenTabla);
 let venRz;addEventListener('resize',()=>{clearTimeout(venRz);venRz=setTimeout(()=>{if(venData&&!$('#v-ventas').hidden)renderVentas()},200)});
-function ver(v){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));['nuevo','historial','articulos','clientes','entregas','ventas','datos','usuarios'].forEach(x=>$('#v-'+x).hidden=x!==v);
-  if(v==='ventas')cargarVentas();
+/* ---- módulo compras ---- */
+let comData=null,provs=[],compras=[],comTab='sug',comCant={},comParT;
+const PAR0={dias:15,seg:30,neg:true};
+const comPar=()=>({...PAR0,...(comData&&comData.param||{})});
+async function cargarCompras(){$('#sugWrap').innerHTML='<div class="empty">Cargando…</div>';
+  try{const[b,p,c]=await Promise.all([rpc('compras_base',{p_token:token}),rpc('proveedores_listar',{p_token:token}),rpc('compras_listar',{p_token:token})]);comData=b;provs=p||[];compras=c||[]}
+  catch(e){$('#sugWrap').innerHTML=`<div class="empty">${esc(err(e))}</div>`;return}
+  const P=comPar();$('#cDias').value=P.dias;$('#cSeg').value=P.seg;$('#cNeg').checked=!!P.neg;
+  const v=comData.ventas;$('#comAviso').hidden=!!v;$('#comAviso').innerHTML='Todavía no hay ventas cargadas, así que el sugerido sale vacío. En D&amp;D Soft tocá el favorito <b>Actualizar precios SP</b> (la primera vez trae 12 meses de ventas).';
+  tabCom(comTab)}
+function tabCom(t){comTab=t;document.querySelectorAll('#comTabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));['sug','ped','prov'].forEach(x=>$('#com-'+x).hidden=x!==t);
+  if(!comData)return;renderComKpis();if(t==='sug')renderSug();if(t==='ped')renderPeds();if(t==='prov')renderProvs()}
+$('#comTabs').addEventListener('click',e=>{if(e.target.dataset.t)tabCom(e.target.dataset.t)});
+const provPorId=id=>provs.find(p=>p.id===+id);
+function calcArt(a){const P=comPar(),v=(a.v||[0,0,0]).map(x=>Math.max(0,+x||0)),prom=v[0]*.2+v[1]*.3+v[2]*.5,dia=prom/30;
+  const stock=+a.stock||0,enc=+(comData.enCurso[a.cod]||0),base=(P.neg?stock:Math.max(0,stock))+enc;
+  const obj=dia>0?Math.ceil(dia*P.dias*(1+P.seg/100)):0,sug=Math.max(0,Math.ceil(obj-base));
+  const cob=dia>0?Math.max(0,stock)/dia:null;const ant=(v[0]+v[1])/2;
+  const tend=v[2]===0&&ant>0?'Sin venta últ. 30 d':ant===0&&v[2]>0?'Nuevo':ant>0&&v[2]>=ant*1.3?'Sube':ant>0&&v[2]<=ant*.7?'Baja':'';
+  const est=stock<0?'Vendido sin stock ('+fmtN(-stock)+')':dia>0&&stock<=0?'Sin stock':cob!=null&&cob<P.dias?'Se agota en '+Math.floor(cob)+' días':dia>0?'OK':'';
+  const rub=a.rubro||rubroAuto(a.nom);
+  return{...a,v,prom,dia,obj,sug,cob,tend,est,enc,rub,cant:comCant[a.id]??sug}}
+function grupoDe(a){if(a.provId&&provPorId(a.provId))return{k:'p'+a.provId,prov:provPorId(a.provId)};
+  const act=provs.filter(p=>p.activo),c=act.filter(p=>(p.rubros||[]).includes(a.rub));
+  if(c.length>1)return{k:'c'+a.rub,cot:a.rub,cands:c};if(c.length===1)return{k:'p'+c[0].id,prov:c[0]};
+  const d=act.find(p=>p.dd&&p.dd===a.prov);if(d)return{k:'p'+d.id,prov:d};return{k:'sin'}}
+function sugLista(){const ver=$('#cVer').value,q=norm($('#cBus').value);
+  return comData.articulos.map(calcArt).filter(a=>(ver==='todo'||(ver==='ventas'?a.v.some(x=>x>0):a.cant>0))&&(!q||norm(a.cod+' '+a.nom).includes(q)))}
+function renderComKpis(){const L=comData.articulos.map(calcArt).filter(a=>a.sug>0);const mon=L.reduce((t,a)=>t+a.sug*(+a.precio||0),0);
+  const env=compras.filter(c=>c.tipo==='Pedido'&&['Enviado','Recibido parcial'].includes(c.estado)).length,cot=compras.filter(c=>c.estado==='Cotizando').length,bor=compras.filter(c=>c.estado==='Borrador').length;
+  $('#comKpis').innerHTML=`<button class="kpi az" data-ct="sug"><span class="big">${L.length}</span><span class="mut">artículos para pedir · ${fmt(mon)} a precio de venta</span></button>
+   <button class="kpi" data-ct="ped"><span class="big">${env}</span><span class="mut">pedidos enviados sin recibir</span></button>
+   <button class="kpi" data-ct="ped"><span class="big">${cot}</span><span class="mut">cotizaciones abiertas</span></button>
+   <button class="kpi ${bor?'bad':''}" data-ct="ped"><span class="big">${bor}</span><span class="mut">borradores sin enviar</span></button>`}
+$('#comKpis').addEventListener('click',e=>{const k=e.target.closest('[data-ct]');if(k)tabCom(k.dataset.ct)});
+function renderSug(){if(!comData)return;const L=sugLista(),G=new Map();
+  for(const a of L){const g=grupoDe(a);if(!G.has(g.k))G.set(g.k,{...g,arts:[]});G.get(g.k).arts.push(a)}
+  const orden=[...G.values()].sort((a,b)=>(a.k==='sin')-(b.k==='sin')||(!!a.cot)-(!!b.cot)||b.arts.length-a.arts.length);
+  if(!orden.length){$('#sugWrap').innerHTML=`<div class="empty">${comData.ventas?'No hay nada para pedir con estos parámetros.':'Sin ventas cargadas todavía.'}</div>`;return}
+  const opts=a=>`<option value="">Automático</option>${provs.filter(p=>p.activo).map(p=>`<option value="${p.id}" ${+a.provId===p.id?'selected':''}>${esc(p.nombre)}</option>`).join('')}`;
+  $('#sugWrap').innerHTML=orden.map(g=>{const tit=g.prov?esc(g.prov.nombre):g.cot?'A cotizar · '+esc(g.cot):'Sin proveedor asignado';
+    const sub=g.cot?'Lo venden '+g.cands.map(p=>esc(p.nombre)).join(', '):g.k==='sin'?'Elegí el proveedor en cada artículo o asigná rubros en Proveedores':'';
+    const n=g.arts.filter(a=>+a.cant>0),mon=n.reduce((t,a)=>t+a.cant*(+a.precio||0),0);
+    return`<div class="box grp" data-g="${esc(g.k)}"><div class="row"><div><h3>${tit}</h3>${sub?`<div class="mut">${sub}</div>`:''}</div><span class="mut" style="margin-left:auto">${n.length} a pedir · ${fmt(mon)}</span>
+     ${g.prov?`<button class="y" data-crear="${esc(g.k)}">Crear pedido</button>`:`<button class="pri" data-cotizar="${esc(g.k)}">Pedir cotización</button>`}</div>
+     <table class="arts"><thead><tr><th>Artículo</th><th class="n hm">Vendido (60-90 · 30-60 · últ. 30 d)</th><th class="n">Stock</th><th class="hm">Estado</th><th class="n">Pedir</th></tr></thead><tbody>${g.arts.map(a=>`<tr>
+      <td class="nm"><b>${esc(a.nom)}</b><div class="mut">${esc([a.cod,a.rub].join(' · '))}${a.tend?` · <span class="${a.tend==='Sube'||a.tend==='Nuevo'?'dn':a.tend==='Baja'?'up':''}">${esc(a.tend)}</span>`:''}</div>
+       <select data-pv="${esc(a.id)}" aria-label="Proveedor de ${esc(a.nom)}" style="margin-top:4px;width:auto;min-height:32px;padding:2px 6px;font-size:13px">${opts(a)}</select></td>
+      <td class="n hm">${a.v.map(x=>esc(fmtN(x))).join(' · ')}<div class="mut">${a.dia?esc(fmtN(Math.round(a.dia*100)/100))+'/día':''}</div></td>
+      <td class="n"><span class="tag ${a.stock<=0?'bad':''}">${esc(fmtN(+a.stock))}</span>${a.enc?`<div class="mut">+${esc(fmtN(a.enc))} pedido</div>`:''}</td>
+      <td class="hm"><span class="${/Sin stock|Vendido|agota/.test(a.est)?'up':''}">${esc(a.est)}</span></td>
+      <td class="n"><input class="cq" type="number" min="0" step="any" inputmode="decimal" data-cc="${esc(a.id)}" value="${esc(a.cant)}" aria-label="Cantidad a pedir de ${esc(a.nom)}">${a.sug!==+a.cant?`<div class="mut">sug. ${esc(a.sug)}</div>`:''}</td></tr>`).join('')}</tbody></table></div>`}).join('');
+  $('#sugWrap')._G=G}
+['#cVer','#cBus'].forEach(i=>$(i).addEventListener('input',renderSug));
+['#cDias','#cSeg','#cNeg'].forEach(i=>$(i).addEventListener('change',()=>{comData.param={dias:Math.max(1,+$('#cDias').value||15),seg:Math.max(0,+$('#cSeg').value||0),neg:$('#cNeg').checked};comCant={};renderSug();renderComKpis();
+  clearTimeout(comParT);comParT=setTimeout(()=>rpc('compras_param_set',{p_token:token,p:comData.param}).catch(()=>{}),600)}));
+$('#sugWrap').addEventListener('input',e=>{const id=e.target.dataset.cc;if(id)comCant[id]=e.target.value===''?0:+e.target.value});
+$('#sugWrap').addEventListener('change',async e=>{const id=e.target.dataset.pv;if(id==null)return;const v=e.target.value?+e.target.value:null;
+  try{await rpc('articulo_proveedor',{p_token:token,p_id:id,p_prov:v});const a=comData.articulos.find(x=>x.id===id);if(a)a.provId=v;renderSug();toast('Proveedor actualizado')}catch(x){toast(err(x))}});
+const lineasGrupo=k=>(($('#sugWrap')._G||new Map()).get(k)?.arts||[]).filter(a=>+a.cant>0).map(a=>({id:a.id,cod:a.cod,nom:a.nom,cant:+a.cant,pv:+a.precio||0}));
+$('#sugWrap').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.crear){const g=$('#sugWrap')._G.get(b.dataset.crear),L=lineasGrupo(b.dataset.crear);if(!L.length)return toast('No hay cantidades para pedir');
+    b.disabled=true;try{const r=await rpc('compra_guardar',{p_token:token,p:{tipo:'Pedido',provId:g.prov.id,proveedor:g.prov.nombre,estado:'Borrador',lineas:L,origen:'Sugerido '+new Date().toLocaleDateString('es-AR')}});
+      L.forEach(l=>delete comCant[l.id]);await recargarCompras();abrirCompra(r.id)}catch(x){toast(err(x))}b.disabled=false}
+  if(b.dataset.cotizar){const g=$('#sugWrap')._G.get(b.dataset.cotizar),L=lineasGrupo(b.dataset.cotizar);if(!L.length)return toast('No hay cantidades para pedir');elegirProvsCot(L,(g.cands||[]).map(p=>p.id),g.cot)}});
+async function recargarCompras(){try{compras=await rpc('compras_listar',{p_token:token})||[];const b=await rpc('compras_base',{p_token:token});comData.enCurso=b.enCurso}catch(e){}renderComKpis();if(comTab==='sug')renderSug();if(comTab==='ped')renderPeds()}
+function elegirProvsCot(L,pre,rub){const d=$('#dlgCom');
+  $('#dlgComIn').innerHTML=`<div class="row"><h2 style="font-size:22px">Pedir cotización</h2><button data-cx style="margin-left:auto">Cerrar</button></div>
+   <p class="mut">${L.length} artículos${rub?' de '+esc(rub):''}. Elegí a qué proveedores les pedís precio (hasta 5).</p>
+   <div style="display:grid;gap:6px">${provs.filter(p=>p.activo).map(p=>`<label class="row" style="font-weight:400"><input type="checkbox" value="${p.id}" ${pre.includes(p.id)?'checked':''} style="width:auto;min-height:0"> ${esc(p.nombre)}${(p.rubros||[]).length?` <span class="mut">· ${esc(p.rubros.join(', '))}</span>`:''}</label>`).join('')}</div>
+   <div class="row" style="margin-top:14px"><button class="y" id="cotOk">Crear cotización</button></div>`;
+  if(!d.open)d.showModal();
+  $('#cotOk').onclick=async()=>{const ids=[...$('#dlgComIn').querySelectorAll('input:checked')].map(i=>+i.value).slice(0,5);if(ids.length<1)return toast('Elegí al menos un proveedor');
+    try{const r=await rpc('compra_guardar',{p_token:token,p:{tipo:'Cotización',estado:'Cotizando',proveedor:rub?'Cotización '+rub:'Cotización',lineas:L,cotiz:{provs:ids,precios:{}},origen:'Sugerido '+new Date().toLocaleDateString('es-AR')}});
+      L.forEach(l=>delete comCant[l.id]);await recargarCompras();abrirCompra(r.id)}catch(x){toast(err(x))}}}
+/* pedidos */
+function renderPeds(){const todos=$('#pedTodos').checked,L=compras.filter(c=>todos||!['Recibido','Anulado','Adjudicada'].includes(c.estado));
+  $('#pedWrap').innerHTML=L.length?`<table class="arts"><thead><tr><th>N°</th><th>Proveedor</th><th class="hm">Fecha</th><th class="n">Ítems</th><th class="n">Total</th><th>Estado</th></tr></thead><tbody>${L.map(c=>`<tr>
+    <td><button class="lnk" data-oc="${esc(c.id)}">${esc(c.id)}</button><div class="mut">${esc(c.tipo)}</div></td>
+    <td class="nm"><b>${esc(c.tipo==='Cotización'?(c.cotiz?.provs||[]).map(i=>provPorId(i)?.nombre||'?').join(', '):c.proveedor||'')}</b></td>
+    <td class="hm mut">${esc(fDia(c.fecha))}</td><td class="n">${(c.lineas||[]).length}</td><td class="n">${c.total?fmt(c.total):'—'}</td>
+    <td><span class="tag est-${esc(String(c.estado).replace(/\s/g,''))}">${esc(c.estado)}</span></td></tr>`).join('')}</tbody></table>`:'<div class="empty">No hay pedidos abiertos. Armalos desde <b>Sugerido</b>.</div>'}
+$('#pedTodos').addEventListener('change',renderPeds);
+$('#pedWrap').addEventListener('click',e=>{const b=e.target.closest('[data-oc]');if(b)abrirCompra(b.dataset.oc)});
+let ocAct=null;
+function abrirCompra(id){const c=compras.find(x=>x.id===id);if(!c)return;ocAct=JSON.parse(JSON.stringify(c));ocAct.lineas=ocAct.lineas||[];
+  if(c.tipo==='Cotización')renderCot();else renderOC();const d=$('#dlgCom');if(!d.open)d.showModal()}
+const totOC=o=>o.lineas.reduce((t,l)=>t+(+l.cant||0)*(+l.precio||0),0);
+function textoOC(o){const p=provPorId(o.provId),hola=p&&p.contacto?'Hola '+p.contacto.split(' ')[0]+'!':'Hola!';const dir=[cor.direccion,cor.localidad].filter(Boolean).join(', ');
+  return[`${hola} Les paso un pedido de ${cor.nombre||'SPetroleros'}${cor.localidad?' ('+cor.localidad+')':''}:`,'',...o.lineas.filter(l=>+l.cant>0).map(l=>`▪️ ${fmtN(+l.cant)} x ${l.nom}`),'',`Pedido N° ${o.id}.`+(dir?` Entregar en ${dir}.`:''),'¿Me confirman disponibilidad y fecha de entrega? ¡Gracias!'].join('\n')}
+function waProv(p,txt){const t=telWa(p&&p.tel);return(t?`https://wa.me/${t}?text=`:'https://wa.me/?text=')+encodeURIComponent(txt)}
+function renderOC(){const o=ocAct,ed=['Borrador','Enviado','Recibido parcial'].includes(o.estado),rec=['Enviado','Recibido parcial','Recibido'].includes(o.estado),p=provPorId(o.provId);
+  $('#dlgComIn').innerHTML=`<div class="row"><h2 style="font-size:22px">Pedido ${esc(o.id)}</h2><span class="tag est-${esc(o.estado.replace(/\s/g,''))}">${esc(o.estado)}</span><button data-cx style="margin-left:auto">Cerrar</button></div>
+   <div class="f2" style="margin:10px 0"><div><label for="ocProv">Proveedor</label><select id="ocProv" ${o.estado!=='Borrador'?'disabled':''}>${provs.map(x=>`<option value="${x.id}" ${x.id===+o.provId?'selected':''}>${esc(x.nombre)}</option>`).join('')}</select>${p&&!p.tel?'<div class="mut">Sin WhatsApp cargado: cargalo en Proveedores.</div>':''}</div>
+    <div><label for="ocNota">Nota interna</label><input id="ocNota" value="${esc(o.nota||'')}" placeholder="Ej.: pago a 30 días"></div></div>
+   <div class="scroll"><table class="arts"><thead><tr><th>Artículo</th><th class="n">Cantidad</th><th class="n">Costo unit.</th><th class="n hm">Subtotal</th>${rec?'<th class="n">Recibido</th>':''}<th></th></tr></thead><tbody>${o.lineas.map((l,i)=>`<tr>
+     <td class="nm"><b>${esc(l.nom)}</b><div class="mut">Cód. ${esc(l.cod||'')}</div></td>
+     <td class="n"><input class="cq" type="number" min="0" step="any" inputmode="decimal" data-ol="${i}" data-f="cant" value="${esc(l.cant)}" ${ed?'':'disabled'} aria-label="Cantidad"></td>
+     <td class="n"><input class="cp" type="number" min="0" step="any" inputmode="decimal" data-ol="${i}" data-f="precio" value="${esc(l.precio??'')}" placeholder="$" ${ed?'':'disabled'} aria-label="Costo unitario"></td>
+     <td class="n hm">${l.precio?fmt(l.cant*l.precio):'—'}</td>
+     ${rec?`<td class="n"><input class="cq" type="number" min="0" step="any" inputmode="decimal" data-ol="${i}" data-f="rec" value="${esc(l.rec??'')}" ${o.estado==='Recibido'?'disabled':''} aria-label="Cantidad recibida"></td>`:''}
+     <td>${o.estado==='Borrador'?`<button class="x" data-odel="${i}" aria-label="Quitar">×</button>`:''}</td></tr>`).join('')}</tbody></table></div>
+   ${o.estado==='Borrador'?`<div style="position:relative;margin-top:8px"><input id="ocAdd" placeholder="+ Agregar artículo (nombre o código)" autocomplete="off"><ul class="res" id="ocAddRes" hidden></ul></div>`:''}
+   <div class="row" style="margin-top:12px"><b style="font-size:20px">Total ${fmt(totOC(o))}</b><span class="mut">${o.lineas.some(l=>!l.precio)?'· cargá los costos para tener el total':''}</span></div>
+   ${rec?'<p class="mut">Cuando llegue la mercadería, cargá lo recibido y el ingreso en <b>D&amp;D Soft</b> (la app no modifica el stock de D&amp;D).</p>':''}
+   <div class="row" style="margin-top:12px">
+    ${ed?'<button class="pri" data-osave>Guardar</button>':''}
+    ${o.estado==='Borrador'||o.estado==='Enviado'?`<a class="wa" style="width:auto;padding:0 16px;min-height:44px;font-size:15px" target="_blank" rel="noopener" data-osend href="${esc(waProv(p,textoOC(o)))}">📲 ${o.estado==='Borrador'?'Enviar por WhatsApp':'Reenviar'}</a>`:''}
+    ${rec&&o.estado!=='Recibido'?'<button class="y" data-orec>Recibido completo</button>':''}
+    <button data-oprint>Imprimir</button>
+    ${['Borrador','Enviado'].includes(o.estado)?'<button data-oanu style="margin-left:auto">Anular</button>':''}</div>`}
+async function guardarOC(extra){const o=ocAct;Object.assign(o,extra||{});o.nota=$('#ocNota')?$('#ocNota').value:o.nota;if($('#ocProv')&&!$('#ocProv').disabled){o.provId=+$('#ocProv').value;o.proveedor=provPorId(o.provId)?.nombre}
+  if(['Enviado','Recibido parcial'].includes(o.estado)&&o.lineas.some(l=>l.rec!=null&&l.rec!=='')){const tot=o.lineas.every(l=>+l.rec>=+l.cant);const alg=o.lineas.some(l=>+l.rec>0);if(tot)o.estado='Recibido';else if(alg)o.estado='Recibido parcial'}
+  o.total=totOC(o)||null;await rpc('compra_guardar',{p_token:token,p:{id:o.id,provId:o.provId,proveedor:o.proveedor,estado:o.estado,lineas:o.lineas,nota:o.nota,total:o.total}});await recargarCompras();ocAct=JSON.parse(JSON.stringify(compras.find(x=>x.id===o.id)||o))}
+function imprimirOC(o){const p=provPorId(o.provId)||{},fis=[cor.razon,cor.cuit&&('CUIT '+cor.cuit)].filter(Boolean).join(' · '),lin=[cor.direccion,cor.localidad].filter(Boolean).join(' · ');const hay=o.lineas.some(l=>l.precio);
+  $('#hoja').innerHTML=`<div class="hd"><div><div class="marca"><svg width="40" height="35" viewBox="0 0 34 30"><rect x="0" y="2" width="34" height="7" rx="3.5" fill="#00a36f"/><rect x="4" y="12" width="27" height="7" rx="3.5" fill="#00a36f"/><rect x="7" y="22" width="21" height="7" rx="3.5" fill="#00a36f"/></svg><b>${esc(cor.nombre||'SPetroleros')}</b></div>${fis?`<div class="dc">${esc(fis)}</div>`:''}${lin?`<div class="dc">${esc(lin)}</div>`:''}${cor.telefono?`<div class="dc">Tel/WhatsApp ${esc(cor.telefono)}</div>`:''}</div><div class="nro"><div>ORDEN DE COMPRA</div><div>N° ${esc(o.id)}</div><div>Fecha: ${esc(fDia(o.fecha))}</div></div></div>
+   <div class="cli"><b>Proveedor:</b> ${esc(p.nombre||o.proveedor||'')}${p.contacto?' · '+esc(p.contacto):''}${p.tel?' · Tel '+esc(p.tel):''}${lin?'<br><b>Entregar en:</b> '+esc(lin):''}</div>
+   <table><thead><tr><th>Cód.</th><th>Artículo</th><th class="n">Cantidad</th>${hay?'<th class="n">Precio unit.</th><th class="n">Subtotal</th>':''}</tr></thead><tbody>${o.lineas.filter(l=>+l.cant>0).map(l=>`<tr><td>${esc(l.cod||'')}</td><td>${esc(l.nom)}</td><td class="n">${esc(fmtN(+l.cant))}</td>${hay?`<td class="n">${l.precio?fmt(l.precio):''}</td><td class="n">${l.precio?fmt(l.cant*l.precio):''}</td>`:''}</tr>`).join('')}</tbody></table>
+   ${hay?`<div class="tt"><div>Total ${fmt(totOC(o))}</div></div>`:''}`;
+  const t=document.title;document.title='Orden de compra '+o.id+' - '+(p.nombre||'');setTimeout(()=>{window.print();document.title=t},200)}
+/* cotización */
+function renderCot(){const o=ocAct,ab=o.estado==='Cotizando',P=(o.cotiz.provs||[]).map(provPorId).filter(Boolean),pr=o.cotiz.precios||(o.cotiz.precios={}),el=o.cotiz.elegido||(o.cotiz.elegido={});
+  const mejor=l=>{let b=null;for(const p of P){const v=+(pr[l.id]||{})[p.id];if(v>0&&(b==null||v<+(pr[l.id]||{})[b]))b=p.id}return b};
+  const totP=P.map(p=>{let t=0,n=0;o.lineas.forEach(l=>{const v=+(pr[l.id]||{})[p.id];if(v>0){t+=v*l.cant;n++}});return{p,t,n}});
+  let totEl=0,maxT=0;o.lineas.forEach(l=>{const e=el[l.id]??mejor(l),v=+(pr[l.id]||{})[e];if(v>0)totEl+=v*l.cant;const vs=P.map(p=>+(pr[l.id]||{})[p.id]).filter(x=>x>0);if(vs.length)maxT+=Math.max(...vs)*l.cant});
+  $('#dlgComIn').innerHTML=`<div class="row"><h2 style="font-size:22px">Cotización ${esc(o.id)}</h2><span class="tag est-${esc(o.estado)}">${esc(o.estado)}</span><button data-cx style="margin-left:auto">Cerrar</button></div>
+   <p class="mut">1) Pedí precio a cada proveedor por WhatsApp. 2) Cargá los precios unitarios que te pasen. 3) La app marca el más barato de cada artículo (podés cambiarlo). 4) <b>Generar pedidos</b> arma una orden por proveedor.</p>
+   <div class="row" style="margin-bottom:10px">${P.map(p=>`<a class="btnlike" target="_blank" rel="noopener" href="${esc(waProv(p,textoCot(o,p)))}">📲 Pedir precio a ${esc(p.nombre)}</a>`).join('')}</div>
+   <div class="scroll"><table class="arts"><thead><tr><th>Artículo</th><th class="n">Cant.</th>${P.map(p=>`<th class="n">${esc(p.nombre)}</th>`).join('')}<th>Compro a</th></tr></thead><tbody>${o.lineas.map(l=>{const b=mejor(l),e=el[l.id]??b;return`<tr>
+     <td class="nm"><b>${esc(l.nom)}</b><div class="mut">Cód. ${esc(l.cod||'')}</div></td>
+     <td class="n"><input class="cq" type="number" min="0" step="any" data-cl="${esc(l.id)}" value="${esc(l.cant)}" ${ab?'':'disabled'} aria-label="Cantidad"></td>
+     ${P.map(p=>`<td class="n ${b===p.id?'best':''}"><input class="cp" type="number" min="0" step="any" inputmode="decimal" data-cpr="${esc(l.id)}" data-cp="${p.id}" value="${esc((pr[l.id]||{})[p.id]??'')}" placeholder="$" ${ab?'':'disabled'} aria-label="Precio de ${esc(p.nombre)}"></td>`).join('')}
+     <td><select data-cel="${esc(l.id)}" ${ab?'':'disabled'} style="width:auto;min-height:36px;padding:2px 6px;font-size:14px"><option value="">—</option>${P.map(p=>`<option value="${p.id}" ${+e===p.id?'selected':''}>${esc(p.nombre)}</option>`).join('')}</select></td></tr>`}).join('')}</tbody>
+     <tfoot><tr><td><b>Total si compro todo a uno</b></td><td></td>${totP.map(x=>`<td class="n"><b>${x.n?fmt(x.t):'—'}</b>${x.n&&x.n<o.lineas.length?`<div class="mut">cotizó ${x.n} de ${o.lineas.length}</div>`:''}</td>`).join('')}<td></td></tr></tfoot></table></div>
+   <div class="kpis" style="margin-top:12px"><div class="kpi az"><span class="big">${fmt(totEl)}</span><span class="mut">total eligiendo lo más barato</span></div><div class="kpi"><span class="big">${fmt(Math.max(0,maxT-totEl))}</span><span class="mut">ahorro contra el precio más caro</span></div></div>
+   <div class="row">${ab?'<button class="pri" data-csave>Guardar precios</button><button class="y" data-cgen>Generar pedidos</button><button data-canu style="margin-left:auto">Anular</button>':''}</div>`}
+function textoCot(o,p){const hola=p.contacto?'Hola '+p.contacto.split(' ')[0]+'!':'Hola!';
+  return[`${hola} Te escribo de ${cor.nombre||'SPetroleros'}${cor.localidad?' ('+cor.localidad+')':''}. ¿Me pasás precio unitario y disponibilidad de esto?`,'',...o.lineas.filter(l=>+l.cant>0).map(l=>`▪️ ${fmtN(+l.cant)} x ${l.nom}`),'',`Cotización ${o.id}. ¡Gracias!`].join('\n')}
+async function guardarCot(estado){const o=ocAct;await rpc('compra_guardar',{p_token:token,p:{id:o.id,proveedor:o.proveedor,estado:estado||o.estado,lineas:o.lineas,cotiz:o.cotiz,nota:o.nota,total:null}});if(estado)o.estado=estado;await recargarCompras()}
+async function generarDeCot(){const o=ocAct,pr=o.cotiz.precios||{},el=o.cotiz.elegido||{},P=(o.cotiz.provs||[]);const por=new Map();
+  for(const l of o.lineas){if(!(+l.cant>0))continue;let e=el[l.id];if(e==null||e===''){let b=null;for(const p of P){const v=+(pr[l.id]||{})[p];if(v>0&&(b==null||v<+(pr[l.id]||{})[b]))b=p}e=b}
+    if(e==null)return toast('Falta precio o proveedor elegido en: '+l.nom);if(!por.has(+e))por.set(+e,[]);por.get(+e).push({...l,precio:+(pr[l.id]||{})[e]||null})}
+  if(!confirm(`Se van a crear ${por.size} pedido(s): ${[...por.keys()].map(i=>provPorId(i)?.nombre).join(', ')}. ¿Seguimos?`))return;
+  const ids=[];for(const[pid,L]of por){const r=await rpc('compra_guardar',{p_token:token,p:{tipo:'Pedido',provId:pid,proveedor:provPorId(pid)?.nombre,estado:'Borrador',lineas:L,total:L.reduce((t,l)=>t+l.cant*(l.precio||0),0)||null,origen:'Cotización '+o.id}});ids.push(r.id)}
+  await guardarCot('Adjudicada');toast('Pedidos creados: '+ids.join(', '));$('#dlgCom').close();tabCom('ped')}
+/* eventos del diálogo */
+$('#dlgCom').addEventListener('input',e=>{const t=e.target,o=ocAct;if(!o)return;
+  if(t.dataset.ol!=null){const l=o.lineas[+t.dataset.ol];l[t.dataset.f]=t.value===''?null:+t.value;const a=$('#dlgComIn').querySelector('[data-osend]');if(a)a.href=waProv(provPorId(o.provId),textoOC(o))}
+  if(t.dataset.cpr){const pr=o.cotiz.precios;pr[t.dataset.cpr]=pr[t.dataset.cpr]||{};pr[t.dataset.cpr][t.dataset.cp]=t.value===''?null:+t.value}
+  if(t.dataset.cl){const l=o.lineas.find(x=>x.id===t.dataset.cl);if(l)l.cant=+t.value||0}
+  if(t.id==='ocAdd'){const q=norm(t.value),ul=$('#ocAddRes');if(q.length<2){ul.hidden=true;return}const R=comData.articulos.filter(a=>norm(a.cod+' '+a.nom).includes(q)).slice(0,8);ul._r=R;ul.hidden=!R.length;ul.innerHTML=R.map((a,i)=>`<li data-ai="${i}"><span>${esc(a.nom)}<br><span class="mut">Cód. ${esc(a.cod)} · stock ${esc(fmtN(+a.stock))}</span></span></li>`).join('')}});
+$('#dlgCom').addEventListener('change',e=>{const t=e.target,o=ocAct;if(!o)return;if(t.dataset.cel){o.cotiz.elegido[t.dataset.cel]=t.value===''?null:+t.value;renderCot()}
+  if(t.dataset.cpr)renderCot();if(t.dataset.ol!=null&&t.dataset.f!=='rec')renderOC()});
+$('#dlgCom').addEventListener('click',async e=>{if(e.target.id==='dlgCom')return e.target.close();const b=e.target.closest('button,a,li');if(!b)return;const o=ocAct;const ds=b.dataset;
+  try{
+  if(ds.cx!=null)return $('#dlgCom').close();
+  if(ds.ai!=null){const a=$('#ocAddRes')._r[+ds.ai];if(!o.lineas.some(l=>l.id===a.id))o.lineas.push({id:a.id,cod:a.cod,nom:a.nom,cant:1,pv:+a.precio||0});renderOC();$('#ocAdd')?.focus();return}
+  if(ds.odel!=null){o.lineas.splice(+ds.odel,1);renderOC();return}
+  if(ds.osave!=null){await guardarOC();renderOC();toast('Pedido guardado');return}
+  if(ds.osend!=null){if(o.estado==='Borrador'){await guardarOC({estado:'Enviado'});setTimeout(renderOC,300)}return}
+  if(ds.orec!=null){o.lineas.forEach(l=>l.rec=l.cant);await guardarOC({estado:'Recibido'});renderOC();toast('Marcado como recibido. Acordate de cargar el ingreso en D&D.');return}
+  if(ds.oprint!=null){imprimirOC(o);return}
+  if(ds.oanu!=null){if(!confirm('¿Anular el pedido '+o.id+'?'))return;await guardarOC({estado:'Anulado'});renderOC();return}
+  if(ds.csave!=null){await guardarCot();toast('Precios guardados');return}
+  if(ds.cgen!=null){await guardarCot();await generarDeCot();return}
+  if(ds.canu!=null){if(!confirm('¿Anular la cotización '+o.id+'?'))return;await guardarCot('Anulado');renderCot();return}
+  }catch(x){toast(err(x))}});
+/* proveedores */
+function renderProvs(){$('#provWrap').innerHTML=provs.length?`<table class="arts"><thead><tr><th>Proveedor</th><th class="hm">WhatsApp</th><th>Rubros que te vende</th><th class="n hm">Art. en D&amp;D</th></tr></thead><tbody>${provs.map(p=>`<tr ${p.activo?'':'style="opacity:.5"'}>
+   <td class="nm"><button class="lnk" data-pe="${p.id}">${esc(p.nombre)}</button>${p.contacto?`<div class="mut">${esc(p.contacto)}</div>`:''}${p.activo?'':'<div class="mut">Inactivo</div>'}</td>
+   <td class="hm">${p.tel?esc(p.tel):'<span class="up">Falta</span>'}</td><td>${(p.rubros||[]).map(r=>`<span class="chip">${esc(r)}</span>`).join('')||'<span class="mut">—</span>'}</td><td class="n hm">${esc(p.arts||0)}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">No hay proveedores.</div>'}
+function formProv(p){p=p||{rubros:[],activo:true};const R=[...RUBROS.map(r=>r[0]),'Otros'];const d=$('#dlgCom');ocAct=null;
+  $('#dlgComIn').innerHTML=`<div class="row"><h2 style="font-size:22px">${p.id?'Editar proveedor':'Nuevo proveedor'}</h2><button data-cx style="margin-left:auto">Cerrar</button></div>
+   <form id="fProv" class="f2" style="margin-top:10px"><div><label for="pvNom">Nombre</label><input id="pvNom" required value="${esc(p.nombre||'')}"></div>
+    <div><label for="pvTel">WhatsApp</label><input id="pvTel" inputmode="tel" value="${esc(p.tel||'')}" placeholder="299 4xx-xxxx"></div>
+    <div><label for="pvCon">Contacto (vendedor)</label><input id="pvCon" value="${esc(p.contacto||'')}"></div>
+    <div><label for="pvNota">Nota</label><input id="pvNota" value="${esc(p.nota||'')}" placeholder="Ej.: entrega martes y jueves"></div>
+    <fieldset style="grid-column:1/-1;border:0;padding:0"><legend style="font-weight:600;font-size:14px;margin-bottom:6px">Rubros que te vende</legend><div class="row">${R.map(r=>`<label class="chip" style="font-size:14px;padding:6px 10px"><input type="checkbox" value="${esc(r)}" ${(p.rubros||[]).includes(r)?'checked':''} style="width:auto;min-height:0"> ${esc(r)}</label>`).join('')}</div></fieldset>
+    ${p.id?`<label class="row" style="font-weight:400"><input type="checkbox" id="pvAct" ${p.activo?'checked':''} style="width:auto;min-height:0"> Activo</label>`:''}
+    ${p.dd?`<p class="mut" style="grid-column:1/-1;margin:0">En D&amp;D figura como "${esc(p.dd)}" en ${esc(p.arts||0)} artículos.</p>`:''}
+    <div class="row" style="grid-column:1/-1"><button class="pri" type="submit">Guardar</button></div></form>`;
+  if(!d.open)d.showModal();
+  $('#fProv').onsubmit=async e=>{e.preventDefault();try{await rpc('proveedor_guardar',{p_token:token,p:{id:p.id||'',nombre:$('#pvNom').value,tel:$('#pvTel').value.trim(),contacto:$('#pvCon').value.trim(),nota:$('#pvNota').value.trim(),activo:$('#pvAct')?$('#pvAct').checked:true,
+    rubros:[...$('#fProv').querySelectorAll('fieldset input:checked')].map(i=>i.value)}});provs=await rpc('proveedores_listar',{p_token:token});d.close();renderProvs();renderComKpis();toast('Proveedor guardado')}catch(x){toast(x.message==='FALTA_NOMBRE'?'Falta el nombre':err(x))}}}
+$('#provWrap').addEventListener('click',e=>{const b=e.target.closest('[data-pe]');if(b)formProv(provPorId(b.dataset.pe))});
+$('#provNuevo').addEventListener('click',()=>formProv());
+function ver(v){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));['nuevo','historial','articulos','clientes','entregas','ventas','compras','datos','usuarios'].forEach(x=>$('#v-'+x).hidden=x!==v);
+  if(v==='ventas')cargarVentas();if(v==='compras')cargarCompras();
   if(v==='articulos')cargarArts();
   if(v==='entregas'){tabEnt(entTab);cargarEnts()}
   if(v==='clientes'){tabCli(cliTab);if(cliTab!=='pagos')cargarPagos()}
