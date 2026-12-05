@@ -88,6 +88,7 @@ ol li{margin-bottom:6px}
 .vdoc{border-top:1px solid var(--line);padding:8px 0}.vlin{width:100%;border-collapse:collapse;font-size:14px;margin-top:4px;table-layout:fixed}.vlin td:nth-child(2){width:56px}.vlin td:nth-child(3){width:120px}.vlin td{padding:3px 4px;border-bottom:1px dashed var(--line)}.vlin .n{text-align:right;white-space:nowrap}
 .tag.for{background:#213b8b;color:#fff}.tag.inf{background:#00a36f;color:#fff}
 #venVista{margin-left:12px}@media(max-width:700px){#venVista{margin-left:0;width:100%}#venVista button{flex:1}}
+@media(max-width:700px){.vlin td:nth-child(2){width:34px}.vlin td:nth-child(3){width:92px}.arts .vlin tr{display:table-row!important;padding:0}.arts .vlin td{display:table-cell;padding:3px 4px!important;border-bottom:1px dashed var(--line)!important}.arts td[colspan]{grid-column:1/-1}}
 .pbar{height:6px;border-radius:3px;background:#00a36f;margin-top:4px}
 </style>
 <style>
@@ -346,7 +347,7 @@ dialog .in{padding:18px;max-height:80vh;overflow:auto}
   <section id="v-ventas" hidden>
     <div class="row" style="margin-bottom:12px">
       <h2 style="font-size:28px">Ventas</h2>
-      <div class="seg" id="venVista"><button data-vv="res" class="on">Resumen</button><button data-vv="dia">Del día</button><button data-vv="cli">Por cliente</button></div>
+      <div class="seg" id="venVista"><button data-vv="ult" class="on">Últimas</button><button data-vv="res">Resumen</button><button data-vv="dia">Del día</button><button data-vv="cli">Por cliente</button></div>
       <div class="seg" id="venPer" style="margin-left:auto"><button data-p="7">7 días</button><button data-p="30" class="on">30 días</button><button data-p="mes">Este mes</button><button data-p="90">3 meses</button><button data-p="365">12 meses</button></div>
     </div>
     <div class="box row" style="gap:12px" id="venPerBox">
@@ -355,6 +356,10 @@ dialog .in{padding:18px;max-height:80vh;overflow:auto}
       <p class="mut" id="venEst" style="margin:18px 0 0;flex:1;min-width:220px"></p>
     </div>
     <div id="venAviso" class="box mut" hidden>Todavía no hay ventas cargadas. En D&amp;D Soft tocá el favorito <b>Actualizar precios SP</b>: la primera vez trae las ventas del último año (tarda un par de minutos).</div>
+    <div class="box row" id="venSyncBox" style="gap:10px"><button class="y" id="venSync">🔄 Cargar ventas nuevas</button><span class="mut" id="venSyncMsg" style="flex:1;min-width:220px"></span></div>
+    <div id="venUlt">
+      <div class="box"><div class="scroll" id="vuWrap"></div><div class="row" style="margin-top:10px"><button id="vuMas">Ver más</button></div></div>
+    </div>
     <div id="venDia" hidden>
       <div class="box row" style="gap:8px"><button id="vdPrev" aria-label="Día anterior">◀</button><input type="date" id="vdFecha" style="width:auto"><button id="vdNext" aria-label="Día siguiente">▶</button><button id="vdHoy">Hoy</button><p class="mut" id="vdEst" style="margin:0;flex:1;min-width:220px"></p></div>
       <div class="kpis" id="vdKpis"></div>
@@ -426,6 +431,12 @@ dialog .in{padding:18px;max-height:80vh;overflow:auto}
       </ol>
       <details class="mut"><summary>¿No podés arrastrarlo?</summary><div class="row" style="margin-top:6px"><button id="btnCopBm">Copiar código</button><span id="bmEstado"></span></div></details>
     </div>
+    <div class="box" id="ddBox" hidden>
+      <h2 style="font-size:20px;margin-bottom:4px">Conexión con D&amp;D Soft</h2>
+      <p class="mut" style="margin-top:0">Con esto el botón <b>🔄 Cargar ventas nuevas</b> de la pestaña Ventas entra solo a D&amp;D y trae los comprobantes y ventas nuevas, desde la compu o el celular. La clave queda guardada cifrada y no se vuelve a mostrar. Conviene usar un <b>usuario de D&amp;D aparte</b> para la app, así no se cruza con tu sesión.</p>
+      <form id="fDD" class="f2"><div><label for="ddUsu">Usuario de D&amp;D</label><input id="ddUsu" autocomplete="off"></div><div><label for="ddCla">Clave de D&amp;D</label><input id="ddCla" type="password" autocomplete="new-password" placeholder="(sin cambios)"></div>
+        <div style="align-self:end" class="row"><button class="pri">Guardar</button><span class="mut" id="ddMsg"></span></div></form>
+    </div>
     <div class="box" id="bakBox" hidden>
       <h2 style="font-size:20px;margin-bottom:4px">Copia de seguridad</h2>
       <p class="mut" style="margin-top:0">Baja todo lo que guarda la app: presupuestos, pagos, entregas, compras, proveedores, clientes, artículos y ventas. Además, todos los domingos a la noche se guarda una copia automática en tu Google Drive, en la carpeta <b>Copias de seguridad SPetroleros</b>.</p>
@@ -483,7 +494,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const fmt=n=>'$'+Math.round(n).toLocaleString('es-AR');
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/(\d),(\d)/g,'$1.$2').replace(/(\d+)\.(\d*[1-9])0+(?!\d)/g,'$1.$2').replace(/(\d+)\.0+(?!\d)/g,'$1').replace(/n[°º]\s*/g,'n').replace(/\s+/g,' ').trim();
 const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2400)};
-const MSJ={FALTA_COMPROBANTE:'Indicá la venta en D&D: tipo y número de comprobante.',DATOS_INCORRECTOS:'Usuario o clave incorrectos.',BLOQUEADO:'Demasiados intentos. Probá en 15 minutos.',CLAVE_CORTA:'La clave tiene que tener al menos 6 caracteres.',USUARIO_EXISTE:'Ese usuario ya existe.',SOLO_ADMIN:'Solo un administrador puede hacer esto.',YA_EXISTE:'Ya hay un administrador creado.',NO_A_VOS_MISMO:'No podés desactivarte a vos mismo.'};
+const MSJ={SIN_CONEXION:'Falta cargar el usuario y la clave de D&D en Precios → Conexión con D&D.',LOGIN_DD:'D&D rechazó el usuario o la clave guardados. Revisalos en Precios → Conexión con D&D.',FALTA_USUARIO:'Falta el usuario de D&D.',FALTA_COMPROBANTE:'Indicá la venta en D&D: tipo y número de comprobante.',DATOS_INCORRECTOS:'Usuario o clave incorrectos.',BLOQUEADO:'Demasiados intentos. Probá en 15 minutos.',CLAVE_CORTA:'La clave tiene que tener al menos 6 caracteres.',USUARIO_EXISTE:'Ese usuario ya existe.',SOLO_ADMIN:'Solo un administrador puede hacer esto.',YA_EXISTE:'Ya hay un administrador creado.',NO_A_VOS_MISMO:'No podés desactivarte a vos mismo.'};
 const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
 
 let token=ls.get('sp_token'), yo=null;
@@ -517,7 +528,7 @@ $('#btnSalir').addEventListener('click',()=>salir(false));
 async function entrar(){
   yo=await rpc('yo',{p_token:token});
   $('#v-login').hidden=true;$('#app').hidden=false;$('#nav').hidden=false;$('#who').hidden=false;
-  $('#whoName').textContent=yo.nombre;$('#navUsu').hidden=yo.rol!=='admin';$('#navVen').hidden=yo.rol!=='admin';$('#navCom').hidden=yo.rol!=='admin';$('#syncBox').hidden=yo.rol!=='admin';$('#corBox').hidden=yo.rol!=='admin';$('#bakBox').hidden=yo.rol!=='admin';cargarCorralon();
+  $('#whoName').textContent=yo.nombre;$('#navUsu').hidden=yo.rol!=='admin';$('#navVen').hidden=yo.rol!=='admin';$('#navCom').hidden=yo.rol!=='admin';$('#syncBox').hidden=yo.rol!=='admin';$('#corBox').hidden=yo.rol!=='admin';$('#bakBox').hidden=yo.rol!=='admin';$('#ddBox').hidden=yo.rol!=='admin';if(yo.rol==='admin')estadoSync();cargarCorralon();
   await cargarCatalogo();ver('nuevo');
 }
 
@@ -974,7 +985,7 @@ async function cargarVentas(){if(!$('#venD').value)venPeriodo(30);const d=$('#ve
   try{const[r1,r2]=await Promise.all([rpc('ventas_reporte',{p_token:token,p_desde:d,p_hasta:h}),rpc('ventas_tipos',{p_token:token,p_desde:d,p_hasta:h}).catch(()=>null)]);venData=r1;venData.tipos=r2&&r2.estado?r2:null}catch(e){$('#venTabla').innerHTML=`<div class="empty">${esc(MSJ[e.message]||e.message)}</div>`;return}
   const e=venData.estado;$('#venAviso').hidden=!!e;$('#venCuerpo').hidden=!e;
   $('#venEst').textContent=e?`Ventas de D&D cargadas del ${fDia(e.desde)} al ${fDia(e.hasta)} · actualizado ${new Date(e.fecha).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short'})}`:'';
-  if(e)renderVentas();if(venVista!=='res'){$('#venCuerpo').hidden=true;$('#venKpisT').hidden=true}if(venVista==='cli')cargarVenCli()}
+  if(e)renderVentas();if(venVista!=='res'){$('#venCuerpo').hidden=true;$('#venKpisT').hidden=true;$('#venAviso').hidden=true}if(venVista==='cli')cargarVenCli()}
 function renderVentas(){const v=venData,d=$('#venD').value,h=$('#venH').value;
   const nd=Math.round((new Date(h)-new Date(d))/864e5)+1,conVta=v.dias.filter(x=>+x.t>0).length;
   const var_=v.totalAnt>0?(v.total/v.totalAnt-1)*100:null;
@@ -1314,7 +1325,7 @@ $('#dNuevo').addEventListener('click',()=>formDep({}));
 $('#histWrap').addEventListener('click',e=>{const id=e.target.dataset.depo;if(!id)return;const h=hist.find(x=>x.id===id);if(h)depDesdePres(h)});
 $('#btnDeposito').addEventListener('click',async()=>{if(!ped.lineas.length){toast('No hay artículos');return}const b=$('#btnDeposito');b.disabled=true;const ok=await guardar(true);b.disabled=false;if(!ok)return;depDesdePres(ped)});
 /* ---- ventas: del día y por cliente ---- */
-let venVista='res',venDiaF=null,venCli=null,venCliAbierto=null;
+let venVista='ult',venDiaF=null,venCli=null,venCliAbierto=null;
 const TIPO_DOC={A:'Factura A',B:'Factura B',R:'Remito',NCA:'NC A',NCB:'NC B'};
 const esNC=t=>/^NC/.test(t),esFormal=t=>t!=='R';
 const fmtS=n=>(n<0?'-':'')+fmt(Math.abs(n));
@@ -1339,15 +1350,33 @@ function renderVenCli(){const q=norm($('#vcBus').value),L=(venCli||[]).filter(c=
   if(venCliAbierto&&$('#vcDet'))detCli(venCliAbierto)}
 async function detCli(c){try{const D=await rpc('ventas_cliente_docs',{p_token:token,p_cliente:c,p_desde:$('#venD').value,p_hasta:$('#venH').value});$('#vcDet').innerHTML=D.map(docHTML).join('')||'<div class="mut">Sin comprobantes.</div>'}catch(e){$('#vcDet').textContent=err(e)}}
 function vistaVen(v){venVista=v;document.querySelectorAll('#venVista button').forEach(b=>b.classList.toggle('on',b.dataset.vv===v));
-  $('#venCuerpo').hidden=v!=='res';$('#venDia').hidden=v!=='dia';$('#venClis').hidden=v!=='cli';$('#venPerBox').hidden=v==='dia';$('#venPer').hidden=v==='dia';$('#venKpisT').hidden=v!=='res'||!(venData&&venData.tipos);
-  if(v==='dia')cargarVenDia();if(v==='cli')cargarVenCli()}
+  $('#venCuerpo').hidden=v!=='res';$('#venDia').hidden=v!=='dia';$('#venClis').hidden=v!=='cli';$('#venUlt').hidden=v!=='ult';$('#venPerBox').hidden=v==='dia'||v==='ult';$('#venPer').hidden=v==='dia'||v==='ult';$('#venAviso').hidden=v!=='res'||$('#venAviso').hidden;$('#venKpisT').hidden=v!=='res'||!(venData&&venData.tipos);
+  if(v==='dia')cargarVenDia();if(v==='cli')cargarVenCli();if(v==='ult')cargarVenUlt()}
 $('#venVista').addEventListener('click',e=>{const b=e.target.closest('[data-vv]');if(b)vistaVen(b.dataset.vv)});
 $('#vdPrev').addEventListener('click',()=>moverDia(-1));$('#vdNext').addEventListener('click',()=>moverDia(1));$('#vdHoy').addEventListener('click',()=>{venDiaF=hoyD();cargarVenDia()});
 $('#vdFecha').addEventListener('change',e=>{if(e.target.value){venDiaF=e.target.value;cargarVenDia()}});
 $('#vcBus').addEventListener('input',renderVenCli);
 $('#vcWrap').addEventListener('click',e=>{const b=e.target.closest('[data-vc]');if(!b)return;venCliAbierto=venCliAbierto===b.dataset.vc?null:b.dataset.vc;renderVenCli()});
+/* ---- últimas ventas y carga desde D&D ---- */
+let vuN=40,vuAbierto=null,vuData=[];
+async function cargarVenUlt(){$('#vuWrap').innerHTML=vuData.length?$('#vuWrap').innerHTML:'<div class="empty">Cargando…</div>';
+  try{const r=await rpc('ventas_ultimas',{p_token:token,p_n:vuN});vuData=r.docs||[];renderVenUlt()}catch(e){$('#vuWrap').innerHTML=`<div class="empty">${esc(err(e))}</div>`}}
+function renderVenUlt(){const D=vuData;$('#vuMas').hidden=D.length<vuN||vuN>=200;
+  $('#vuWrap').innerHTML=D.length?`<table class="arts"><thead><tr><th>Fecha</th><th>Comprobante</th><th>Cliente</th><th class="n">Total</th></tr></thead><tbody>${D.map((d,i)=>{const k=d.tipo+' '+d.numero,sg=esNC(d.tipo)?-1:1;return`<tr class="vurow" data-vu="${esc(k)}" style="cursor:pointer"><td class="mut">${esc(fDia(d.fecha))}</td><td><span class="tag ${d.tipo==='R'?'inf':'for'}">${esc(TIPO_DOC[d.tipo]||d.tipo)}</span> <span class="mut">${esc(d.numero)}</span></td><td class="nm"><b>${esc(d.cliente)}</b>${d.lineas?`<div class="mut">${esc(d.lineas.slice(0,2).map(l=>fmtN(+l[1])+' '+l[0]).join(' · '))}${d.lineas.length>2?' · +'+(d.lineas.length-2)+' más':''}</div>`:''}</td><td class="n"><b class="${sg<0?'up':''}">${fmtS(sg*d.total)}</b></td></tr>${vuAbierto===k?`<tr><td colspan="4">${docHTML(d)}</td></tr>`:''}`}).join('')}</tbody></table>`:'<div class="empty">Todavía no hay comprobantes. Tocá <b>🔄 Cargar ventas nuevas</b>.</div>'}
+$('#vuWrap').addEventListener('click',e=>{const r=e.target.closest('[data-vu]');if(!r)return;vuAbierto=vuAbierto===r.dataset.vu?null:r.dataset.vu;renderVenUlt()});
+$('#vuMas').addEventListener('click',()=>{vuN=Math.min(200,vuN+60);cargarVenUlt()});
+async function estadoSync(){try{const r=await rpc('dd_estado',{p_token:token});const c=r.conexion,u=r.ultima;
+  if($('#ddUsu')&&c&&!$('#ddUsu').value)$('#ddUsu').value=c.usuario||'';
+  if($('#ddMsg'))$('#ddMsg').textContent=c&&r.tieneClave?'Conexión guardada.':'Sin configurar.';
+  $('#venSyncMsg').innerHTML=!(c&&r.tieneClave)?'Para usar el botón, cargá el usuario y la clave de D&amp;D en <b>Precios → Conexión con D&amp;D</b>.':u?(u.ok?`Última carga: ${esc(new Date(u.fecha).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short'}))} · ${esc(u.comprobantes)} comprobantes revisados.`:`<span class="up">La última carga falló: ${esc(MSJ[u.error]||u.error)}</span>`):'Todavía no se cargó nada con el botón.'}catch(e){}}
+$('#venSync').addEventListener('click',async()=>{const b=$('#venSync'),m=$('#venSyncMsg');b.disabled=true;let s=0;m.textContent='Trayendo de D&D… (puede tardar hasta 2 minutos)';const tm=setInterval(()=>{m.textContent=`Trayendo de D&D… ${++s} s`},1000);
+  try{const r=await fetch(SB+'/functions/v1/dd-sync',{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify({token})}).then(r=>r.json());
+    if(!r.ok)throw Object.assign(new Error(r.error),{code:r.error});
+    toast(`Listo: ${r.comprobantes} comprobantes revisados`+(r.faltanDetalles?`, faltan ${r.faltanDetalles} detalles (tocá de nuevo)`:''));vuData=[];await cargarVentas();vistaVen(venVista)}
+  catch(e){toast(MSJ[e.code]||e.message||'No se pudo conectar')}finally{clearInterval(tm);b.disabled=false;estadoSync()}});
+$('#fDD').addEventListener('submit',async e=>{e.preventDefault();try{await rpc('dd_conexion_set',{p_token:token,p_usuario:$('#ddUsu').value.trim(),p_clave:$('#ddCla').value});$('#ddCla').value='';toast('Conexión con D&D guardada');estadoSync()}catch(x){toast(err(x))}});
 function ver(v){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));['nuevo','historial','articulos','clientes','entregas','ventas','compras','datos','usuarios'].forEach(x=>$('#v-'+x).hidden=x!==v);
-  if(v==='ventas')cargarVentas();if(v==='compras')cargarCompras();
+  if(v==='ventas'){cargarVentas();vistaVen(venVista);estadoSync()}if(v==='compras')cargarCompras();
   if(v==='articulos')cargarArts();
   if(v==='entregas'){tabEnt(entTab);cargarEnts()}
   if(v==='clientes'){tabCli(cliTab);if(cliTab!=='pagos')cargarPagos()}
