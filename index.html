@@ -83,6 +83,7 @@ ol li{margin-bottom:6px}
 .cq{width:84px!important;text-align:right}.cp{width:110px!important;text-align:right}
 .best{background:rgba(0,163,111,.14)}.chip{display:inline-flex;align-items:center;gap:4px;font-size:12px;padding:1px 7px;border-radius:5px;border:1px solid var(--line);margin:2px 4px 0 0}
 .est-Borrador{background:var(--line)}.est-Cotizando,.est-Enviado{background:#213b8b;color:#fff}.est-Recibido{background:#00a36f;color:#fff}.est-Recibidoparcial{background:#e0a100;color:#fff}.est-Anulado,.est-Adjudicada{background:var(--mut);color:#fff}
+@media(max-width:600px){#entTabs button{padding:8px 7px;font-size:13px}.dept tr{grid-template-columns:repeat(4,auto)!important}}
 .pbar{height:6px;border-radius:3px;background:#00a36f;margin-top:4px}
 </style>
 <style>
@@ -219,7 +220,7 @@ dialog .in{padding:18px;max-height:80vh;overflow:auto}
           <button id="btnCopiar" style="flex:1">Copiar texto</button>
           <button id="btnGuardar" class="pri" style="flex:1">Guardar</button>
         </div>
-        <div class="row" style="margin-bottom:16px"><button id="btnImprimir" style="flex:1">🖨️ Imprimir / PDF</button><button id="btnEntrega" style="flex:1">🚚 Programar entrega</button><button id="btnNuevo" style="flex:1">Empezar otro</button></div>
+        <div class="row" style="margin-bottom:16px"><button id="btnImprimir" style="flex:1">🖨️ Imprimir / PDF</button><button id="btnEntrega" style="flex:1">🚚 Programar entrega</button><button id="btnDeposito" style="flex:1">📦 En depósito</button><button id="btnNuevo" style="flex:1">Empezar otro</button></div>
         <label>Mensaje</label>
         <div class="msg" id="msg">El mensaje aparece acá cuando cargues artículos.</div>
       </aside>
@@ -321,7 +322,7 @@ dialog .in{padding:18px;max-height:80vh;overflow:auto}
   <section id="v-entregas" hidden>
     <div class="row" style="margin-bottom:12px">
       <h2 style="font-size:28px">Entregas</h2>
-      <div class="seg" id="entTabs" style="margin-left:auto"><button data-t="pend" class="on">Pendientes</button><button data-t="ruta">Hoja de ruta</button><button data-t="hechas">Entregadas</button></div>
+      <div class="seg" id="entTabs" style="margin-left:auto"><button data-t="pend" class="on">Pendientes</button><button data-t="ruta">Hoja de ruta</button><button data-t="hechas">Entregadas</button><button data-t="dep">Depósito</button></div>
     </div>
     <div class="kpis" id="entKpis"></div>
     <div id="ent-pend"><div class="box f2"><div><label for="eBus">Buscar</label><input id="eBus" placeholder="Cliente, dirección o N°"></div><div><label for="eChof">Chofer</label><select id="eChof"></select></div></div><div id="ePendWrap"></div></div>
@@ -331,6 +332,11 @@ dialog .in{padding:18px;max-height:80vh;overflow:auto}
       <div id="rWrap"></div>
     </div>
     <div id="ent-hechas" hidden><div class="box"><input id="hBus" placeholder="Buscar cliente o N°"></div><div id="hWrap"></div></div>
+    <div id="ent-dep" hidden>
+      <div class="box row"><input id="dBus" placeholder="Buscar cliente, artículo o comprobante" style="flex:1;min-width:200px"><label class="row" style="font-weight:400;margin:0"><input type="checkbox" id="dVer" style="width:auto;min-height:0"> Ver también retirados</label><button class="pri" id="dNuevo">+ Venta en depósito</button></div>
+      <p class="mut" style="margin:0 0 12px">Mercadería vendida que el cliente dejó en el corralón. No se descuenta del stock hasta que pide el retiro con <b>📦 Pedir retiro</b>; ahí se programa como cualquier entrega (retira en el corralón o se la llevamos) y se firma al entregar.</p>
+      <div id="dWrap"></div>
+    </div>
   </section>
 
   <section id="v-ventas" hidden>
@@ -609,7 +615,7 @@ async function cargarHist(){try{hist=await rpc('presupuestos_listar',{p_token:to
 function renderHist(){const q=norm($('#histBuscar').value);const w=$('#histWrap');
   const r=hist.filter(h=>!q||norm(h.cliente+' '+h.id+' '+(h.autor||'')).includes(q));
   if(!r.length){w.innerHTML='<div class="empty">Sin presupuestos guardados todavía.</div>';return}
-  w.innerHTML=`<div class="scroll"><table class="hist"><thead><tr><th>Fecha</th><th>Número</th><th>Cliente</th><th class="n">Total</th><th>Estado</th><th></th></tr></thead><tbody>${r.map(h=>`<tr><td>${esc(new Date(h.fecha).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short'}))}<div class="mut">${esc(h.autor||'')}</div></td><td>${esc(h.id)}${h.dd?`<div class="mut">D&amp;D ${esc(h.dd)}</div>`:''}</td><td><b>${esc(h.cliente||'Sin nombre')}</b><div class="mut">${esc((h.lineas||[]).length)} artículos</div></td><td class="n"><b>${fmt(h.total||0)}</b></td><td><select data-est="${esc(h.id)}" aria-label="Estado">${['Enviado','Aceptado','Rechazado','En D&D','Facturado'].map(s=>`<option${s===h.estado?' selected':''}>${s}</option>`).join('')}</select></td><td><div class="row"><button data-abrir="${esc(h.id)}">Abrir</button><button data-dup="${esc(h.id)}">Duplicar</button><button data-ent="${esc(h.id)}">🚚 Entrega</button></div></td></tr>`).join('')}</tbody></table></div>`}
+  w.innerHTML=`<div class="scroll"><table class="hist"><thead><tr><th>Fecha</th><th>Número</th><th>Cliente</th><th class="n">Total</th><th>Estado</th><th></th></tr></thead><tbody>${r.map(h=>`<tr><td>${esc(new Date(h.fecha).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short'}))}<div class="mut">${esc(h.autor||'')}</div></td><td>${esc(h.id)}${h.dd?`<div class="mut">D&amp;D ${esc(h.dd)}</div>`:''}</td><td><b>${esc(h.cliente||'Sin nombre')}</b><div class="mut">${esc((h.lineas||[]).length)} artículos</div></td><td class="n"><b>${fmt(h.total||0)}</b></td><td><select data-est="${esc(h.id)}" aria-label="Estado">${['Enviado','Aceptado','Rechazado','En D&D','Facturado'].map(s=>`<option${s===h.estado?' selected':''}>${s}</option>`).join('')}</select></td><td><div class="row"><button data-abrir="${esc(h.id)}">Abrir</button><button data-dup="${esc(h.id)}">Duplicar</button><button data-ent="${esc(h.id)}">🚚 Entrega</button><button data-depo="${esc(h.id)}">📦 En depósito</button></div></td></tr>`).join('')}</tbody></table></div>`}
 $('#histBuscar').addEventListener('input',renderHist);
 $('#histWrap').addEventListener('click',e=>{const a=e.target.dataset.abrir,d=e.target.dataset.dup;const h=hist.find(x=>x.id===(a||d));if(!h)return;
   ped={id:a?h.id:null,lineas:(h.lineas||[]).map(l=>{const p=productos.find(x=>x.id===l.id);return{...l,precio:d&&p?+p.precio:l.precio}}),cliente:h.cliente||'',clienteId:h.clienteId||'',tel:h.tel||''};render();ver('nuevo');if(d)toast('Copia con precios actualizados')});
@@ -698,7 +704,7 @@ function renderLista(){const L=filtrarLista(),adm=esAdmin();
     return`<tr><td class="nm"><button class="lnk" data-det="${esc(a.id)}">${esc(a.nom)}</button><div class="mut">Cód. ${esc(a.cod)}</div></td>
     <td class="hm mut">${esc(a.prov||'—')}</td>
     <td>${adm?`<select data-rub="${esc(a.id)}" aria-label="Rubro">${rubOpts.map(r=>`<option${r===a.rub?' selected':''}>${esc(r)}</option>`).join('')}</select>`:`<span class="tag">${esc(a.rub)}</span>`}</td>
-    <td class="n"><span class="cl mut">Stock </span><span class="tag${a.stock<=0||bajo(a)?' bad':''}">${esc(fmtN(a.stock))}</span></td>
+    <td class="n"><span class="cl mut">Stock </span><span class="tag${a.stock<=0||bajo(a)?' bad':''}">${esc(fmtN(a.stock))}</span>${+a.dep?`<div class="mut" title="Vendido en depósito, sin pedir retiro">incl. ${esc(fmtN(+a.dep))} en depósito</div>`:''}</td>
     <td class="n"><span class="cl mut">Mín. </span>${adm?`<input type="number" min="0" step="any" inputmode="decimal" data-min="${esc(a.id)}" value="${a.min??''}" placeholder="—" aria-label="Stock mínimo">`:esc(a.min??'—')}</td>
     <td class="n"><span class="cl mut">Salió 30 d </span>${a.sal30?esc(fmtN(a.sal30)):'<span class="mut">—</span>'}</td>
     <td class="n"><b>${fmt(a.precio)}</b></td>
@@ -843,15 +849,15 @@ const abierta=e=>['Pendiente','En camino','Parcial'].includes(e.estado);
 const choferes=()=>[...new Set(ents.map(e=>e.chofer).filter(Boolean))].sort();
 const mapa=d=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(d+(/neuqu|cipolletti|barda|roca|centenario|plottier|plaza huincul|añelo/i.test(d)?'':', Barda del Medio, Río Negro'));
 const faltan=e=>(e.lineas||[]).filter(l=>(+l.cant-(+l.entregado||0))>0);
-async function cargarEnts(){try{ents=await rpc('entregas_listar',{p_token:token})}catch(e){if(e.code!=='SESION_VENCIDA')toast('No pude cargar las entregas');return}
+async function cargarEnts(){try{[ents]=await Promise.all([rpc('entregas_listar',{p_token:token}),cargarDeps()])}catch(e){if(e.code!=='SESION_VENCIDA')toast('No pude cargar las entregas');return}
   const ch=choferes();$('#choferes').innerHTML=ch.map(c=>`<option value="${esc(c)}">`).join('');
   opciones($('#eChof'),ch,'Todos');opciones($('#rChof'),ch,'Todos');renderEnts()}
 function renderEnts(){const A=ents.filter(abierta),hoy=hoyD();
-  $('#entKpis').innerHTML=`<button class="kpi az" data-k="pend"><span class="big">${A.length}</span><span class="mut">entregas pendientes</span></button><button class="kpi" data-k="ruta"><span class="big">${A.filter(e=>e.fecha===hoy).length}</span><span class="mut">para hoy</span></button><button class="kpi bad" data-k="pend"><span class="big">${A.filter(e=>e.fecha&&e.fecha<hoy).length}</span><span class="mut">atrasadas</span></button><button class="kpi bad" data-k="pend"><span class="big">${A.filter(e=>!e.fecha).length}</span><span class="mut">sin fecha</span></button>`;
-  if(entTab==='pend')renderPend();else if(entTab==='ruta')renderRuta();else renderHechas()}
+  $('#entKpis').innerHTML=`<button class="kpi az" data-k="pend"><span class="big">${A.length}</span><span class="mut">entregas pendientes</span></button><button class="kpi" data-k="ruta"><span class="big">${A.filter(e=>e.fecha===hoy).length}</span><span class="mut">para hoy</span></button><button class="kpi bad" data-k="pend"><span class="big">${A.filter(e=>e.fecha&&e.fecha<hoy).length}</span><span class="mut">atrasadas</span></button><button class="kpi bad" data-k="pend"><span class="big">${A.filter(e=>!e.fecha).length}</span><span class="mut">sin fecha</span></button><button class="kpi" data-k="dep" style="border-left-color:#7a4fd0"><span class="big">${deps.filter(d=>d.estado!=='Anulado'&&!d.retirado).length}</span><span class="mut">ventas en depósito sin retirar</span></button>`;
+  if(entTab==='pend')renderPend();else if(entTab==='ruta')renderRuta();else if(entTab==='dep')renderDep();else renderHechas()}
 $('#entKpis').addEventListener('click',e=>{const k=e.target.closest('[data-k]');if(k)tabEnt(k.dataset.k)});
 function cardEnt(e,acciones=true){const hoy=hoyD(),tarde=abierta(e)&&e.fecha&&e.fecha<hoy,F=faltan(e);
-  return`<div class="ecard est-${esc(e.estado.replace(' ',''))}${tarde?' tarde':''}"><div class="row" style="margin:0"><h3>${esc(e.cliente||'Sin nombre')}</h3><span class="tag${tarde?' bad':''}">${esc(e.estado)}</span><span class="mut" style="margin-left:auto">${esc(e.id)}${e.presupuestoId?' · '+esc(e.presupuestoId):''}</span></div>
+  return`<div class="ecard est-${esc(e.estado.replace(' ',''))}${tarde?' tarde':''}"><div class="row" style="margin:0"><h3>${esc(e.cliente||'Sin nombre')}</h3><span class="tag${tarde?' bad':''}">${esc(e.estado)}</span><span class="mut" style="margin-left:auto">${esc(e.id)}${e.presupuestoId?' · '+esc(e.presupuestoId):''}${e.depositoId?' · 📦 '+esc(e.depositoId):''}</span></div>
   <div class="mut">${e.fecha?`📅 <b style="color:var(--ink)">${esc(fDia(e.fecha))}</b>${e.turno?' '+esc(e.turno):''}`:'📅 Sin fecha'} · 🚚 ${esc(e.chofer||'Sin chofer')}${e.tel?' · 📞 '+esc(e.tel):''}</div>
   ${e.direccion?`<div>📍 <a href="${esc(mapa(e.direccion))}" target="_blank" rel="noopener">${esc(e.direccion)}</a></div>`:'<div class="mut">📍 Retira en el corralón / sin dirección</div>'}
   <ul class="its">${(e.lineas||[]).map(l=>{const ent=+l.entregado||0;return`<li>${esc(fmtN(+l.cant))} ${esc(l.nom)}${ent&&ent<+l.cant?` <span class="tag bad">faltan ${esc(fmtN(+l.cant-ent))}</span>`:''}</li>`}).join('')}</ul>
@@ -880,7 +886,7 @@ $('#hBus').addEventListener('input',renderHechas);
 
 /* programar / editar */
 function formEnt(e){const d=$('#dlgEnt');const ch=choferes();
-  $('#dlgEntIn').innerHTML=`<div class="row"><h2 style="font-size:22px;color:var(--azul)">${e.id?'Editar entrega '+esc(e.id):'Programar entrega'}</h2><button type="button" data-x style="margin-left:auto">Cerrar</button></div>
+  $('#dlgEntIn').innerHTML=`<div class="row"><h2 style="font-size:22px;color:var(--azul)">${e.id?'Editar entrega '+esc(e.id):e.depositoId?'Pedir retiro de '+esc(e.depositoId):'Programar entrega'}</h2><button type="button" data-x style="margin-left:auto">Cerrar</button></div>
   <form id="fEnt" class="f2" style="margin-top:10px">
     <div style="grid-column:1/-1"><label for="feCli">Cliente</label><input id="feCli" value="${esc(e.cliente||'')}" required></div>
     <div style="grid-column:1/-1"><label for="feDir">Dirección de entrega</label><input id="feDir" value="${esc(e.direccion||'')}" placeholder="Calle, número, localidad · vacío si retira"></div>
@@ -893,9 +899,10 @@ function formEnt(e){const d=$('#dlgEnt');const ch=choferes();
     <div style="grid-column:1/-1"><button class="y" style="width:100%">${e.id?'Guardar cambios':'Programar entrega'}</button></div>
   </form>`;
   if(!d.open)d.showModal();
-  $('#fEnt').addEventListener('submit',async ev=>{ev.preventDefault();const L=(e.lineas||[]).map((l,i)=>({...l,cant:+$(`[data-lc="${i}"]`).value||0,ok:$(`[data-li="${i}"]`).checked})).filter(l=>l.ok&&l.cant>0).map(({ok,...l})=>l);
+  $('#fEnt').addEventListener('submit',async ev=>{ev.preventDefault();const L=(e.lineas||[]).map((l,i)=>({...l,cant:+$(`[data-lc="${i}"]`).value||0,ok:$(`[data-li="${i}"]`).checked})).filter(l=>l.ok&&l.cant>0).map(({ok,max,...l})=>l);
+    const pasa=(e.lineas||[]).find((l,i)=>l.max!=null&&(+$(`[data-lc="${i}"]`).value||0)>l.max);if(pasa){toast('De '+pasa.nom+' le quedan '+fmtN(pasa.max)+' en depósito');return}
     if(!L.length){toast('Elegí al menos un artículo');return}
-    try{const id=await rpc('entrega_guardar',{p_token:token,p:{id:e.id||'',presupuestoId:e.presupuestoId||'',cliente:$('#feCli').value.trim(),clienteId:e.clienteId||'',tel:$('#feTel').value.trim(),direccion:$('#feDir').value.trim(),fecha:$('#feFecha').value,turno:$('#feTurno').value,chofer:$('#feChof').value.trim(),nota:$('#feNota').value.trim(),lineas:L}});
+    try{const id=await rpc('entrega_guardar',{p_token:token,p:{id:e.id||'',presupuestoId:e.presupuestoId||'',depositoId:e.depositoId||'',cliente:$('#feCli').value.trim(),clienteId:e.clienteId||'',tel:$('#feTel').value.trim(),direccion:$('#feDir').value.trim(),fecha:$('#feFecha').value,turno:$('#feTurno').value,chofer:$('#feChof').value.trim(),nota:$('#feNota').value.trim(),lineas:L}});
       d.close();toast((e.id?'Entrega actualizada ':'Entrega programada ')+id);await cargarEnts();if(!$('#v-entregas').hidden)renderEnts()}catch(x){toast(x.code==='SIN_ARTICULOS'?'Elegí al menos un artículo':err(x))}})}
 function entDesdePres(p){const L=(p.lineas||[]).filter(l=>+l.cant>0).map(({id,cod,nom,cant})=>({id,cod,nom,cant:+cant}));if(!L.length){toast('El presupuesto no tiene artículos');return}
   formEnt({presupuestoId:p.id||'',cliente:p.cliente||'',clienteId:p.clienteId||'',tel:p.tel||'',direccion:(p.cliDet&&p.cliDet.dir)||'',lineas:L})}
@@ -937,7 +944,7 @@ const accEnt=async ev=>{const t=ev.target.closest('button');if(!t)return;const d
   if(ds.ecam){try{await rpc('entrega_estado',{p_token:token,p_id:id,p:{estado:'En camino'}});e.estado='En camino';renderEnts();toast('Marcada en camino')}catch(x){toast(err(x))}}};
 $('#v-entregas').addEventListener('click',accEnt);$('#dlgEnt').addEventListener('click',accEnt);
 $('#dlgEnt').addEventListener('click',e=>{if(e.target.id==='dlgEnt')e.target.close()});
-function tabEnt(t){entTab=t;document.querySelectorAll('#entTabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));['pend','ruta','hechas'].forEach(x=>$('#ent-'+x).hidden=x!==t);if(!$('#rFecha').value)$('#rFecha').value=hoyD();renderEnts()}
+function tabEnt(t){entTab=t;document.querySelectorAll('#entTabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));['pend','ruta','hechas','dep'].forEach(x=>$('#ent-'+x).hidden=x!==t);if(!$('#rFecha').value)$('#rFecha').value=hoyD();renderEnts()}
 $('#entTabs').addEventListener('click',e=>{if(e.target.dataset.t)tabEnt(e.target.dataset.t)});
 
 /* ---------- vistas ---------- */
@@ -1216,6 +1223,57 @@ async function bajarBackup(tipo){const m=$('#bakMsg');m.textContent='Preparando�
     m.textContent='Listo: revisá tus descargas.'}catch(e){m.textContent=e.code?err(e):e.message}}
 function descargar(b,n){const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
 $('#bakXls').addEventListener('click',()=>bajarBackup('xls'));$('#bakJson').addEventListener('click',()=>bajarBackup('json'));
+/* ---- ventas en depósito ---- */
+let deps=[];
+async function cargarDeps(){try{deps=await rpc('depositos_listar',{p_token:token})||[]}catch(e){deps=[]}}
+const depQueda=l=>Math.max(0,+l.cant-(+l.ret||0)-(+l.sol||0));
+const diasD=f=>f?Math.floor((new Date(hoyD()+'T12:00')-new Date(String(f).slice(0,10)+'T12:00'))/864e5):null;
+function renderDep(){const q=norm($('#dBus').value),todos=$('#dVer').checked;
+  const L=deps.filter(d=>d.estado!=='Anulado'&&(todos||!d.retirado)&&(!q||norm(d.cliente+' '+d.id+' '+(d.comprobante||'')+' '+(d.lineas||[]).map(l=>l.nom).join(' ')).includes(q)));
+  $('#dWrap').innerHTML=L.length?L.map(cardDep).join(''):`<div class="empty">${deps.length?'No hay ventas en depósito con ese filtro.':'Todavía no hay ventas en depósito. Se cargan con <b>+ Venta en depósito</b> o desde un presupuesto con <b>📦 En depósito</b>.'}</div>`}
+function cardDep(d){const n=diasD(d.fecha),Q=(d.lineas||[]).reduce((t,l)=>t+depQueda(l),0),S=(d.lineas||[]).reduce((t,l)=>t+(+l.sol||0),0);
+  return`<div class="ecard ${d.retirado?'est-Entregado':''}" style="border-left-color:${d.retirado?'#00a36f':'#7a4fd0'}"><div class="row" style="margin:0"><h3>${esc(d.cliente||'Sin nombre')}</h3><span class="tag">${d.retirado?'Retirado':'En depósito'}</span><span class="mut" style="margin-left:auto">${esc(d.id)}${d.comprobante?' · D&amp;D '+esc(d.comprobante):''}${d.presupuestoId?' · '+esc(d.presupuestoId):''}</span></div>
+   <div class="mut">Compró el <b style="color:var(--ink)">${esc(fDia(d.fecha))}</b>${n!=null?` · hace ${n} días`:''}${d.tel?' · 📞 '+esc(d.tel):''}${d.autor?' · cargó '+esc(d.autor):''}</div>
+   <table class="arts dept" style="margin-top:8px"><thead><tr><th>Artículo</th><th class="n">Compró</th><th class="n">Retiró</th><th class="n">Pedido</th><th class="n">Queda</th></tr></thead><tbody>${(d.lineas||[]).map(l=>`<tr><td class="nm">${esc(l.nom)}<div class="mut">Cód. ${esc(l.cod||'')}</div></td><td class="n"><span class="cl mut">Compró </span>${esc(fmtN(+l.cant))}</td><td class="n"><span class="cl mut">Retiró </span>${+l.ret?esc(fmtN(+l.ret)):'—'}</td><td class="n"><span class="cl mut">Pedido </span>${+l.sol?`<span class="tag">${esc(fmtN(+l.sol))}</span>`:'—'}</td><td class="n"><span class="cl mut">Queda </span><b>${esc(fmtN(depQueda(l)))}</b></td></tr>`).join('')}</tbody></table>
+   ${(d.retiros||[]).length?`<div class="mut" style="margin-top:6px">Retiros: ${d.retiros.map(r=>`${esc(r.id)} (${esc(r.estado)}${r.entregadoAt?' '+esc(fDia(r.entregadoAt)):r.fecha?' para el '+esc(fDia(r.fecha)):''})`).join(' · ')}</div>`:''}
+   ${d.nota?`<div class="mut">📝 ${esc(d.nota)}</div>`:''}
+   <div class="row">${Q>0?`<button class="y" data-dret="${esc(d.id)}">📦 Pedir retiro</button>`:''}${Q>0?`<a class="btnlike" target="_blank" rel="noopener" href="${esc(waDep(d))}">📲 Recordar</a>`:''}${!S&&!(d.retiros||[]).length?`<button data-ded="${esc(d.id)}">Editar</button>`:''}${esAdmin()&&!(d.retiros||[]).length?`<button data-danu="${esc(d.id)}" style="margin-left:auto">Anular</button>`:''}</div></div>`}
+function waDep(d){const t=telWa(d.tel),nom=String(d.cliente||'').split(/[ ,]/)[0];const L=(d.lineas||[]).filter(l=>depQueda(l)>0);
+  const msg=[`Hola ${nom}! Te escribimos de ${cor.nombre||'SPetroleros'}.`,'',`Te recordamos que tenés en depósito para retirar${d.comprobante?' (comprobante '+d.comprobante+')':''}:`,...L.map(l=>`▪️ ${fmtN(depQueda(l))} x ${l.nom}`),'','Avisanos con unos días de anticipación cuándo la querés retirar o si te la llevamos. ¡Gracias!'].join('\n');
+  return(t?`https://wa.me/${t}?text=`:'https://wa.me/?text=')+encodeURIComponent(msg)}
+let depForm=null;
+function formDep(d){depForm=JSON.parse(JSON.stringify(d||{}));depForm.lineas=(depForm.lineas||[]).map(({id,cod,nom,cant})=>({id,cod,nom,cant:+cant}));const dl=$('#dlgEnt');
+  $('#dlgEntIn').innerHTML=`<div class="row"><h2 style="font-size:22px;color:var(--azul)">${depForm.id?'Editar '+esc(depForm.id):'Venta en depósito'}</h2><button type="button" data-x style="margin-left:auto">Cerrar</button></div>
+   <p class="mut" style="margin-top:4px">La mercadería queda en el corralón y <b>no se descuenta del stock</b> hasta que el cliente pida el retiro.</p>
+   <form id="fDep" class="f2" style="margin-top:6px">
+    <div style="grid-column:1/-1"><label for="fdCli">Cliente</label><input id="fdCli" required value="${esc(depForm.cliente||'')}"></div>
+    <div><label for="fdTel">WhatsApp</label><input id="fdTel" inputmode="tel" value="${esc(depForm.tel||'')}"></div>
+    <div><label for="fdComp">Comprobante en D&amp;D</label><input id="fdComp" value="${esc(depForm.comprobante||'')}" placeholder="Ej.: factura B 0006-00005260"></div>
+    <div><label for="fdFecha">Fecha de la venta</label><input id="fdFecha" type="date" value="${esc(depForm.fecha||hoyD())}"></div>
+    <div><label for="fdNota">Nota</label><input id="fdNota" value="${esc(depForm.nota||'')}" placeholder="Ej.: retira en enero"></div>
+    <div style="grid-column:1/-1"><label>Artículos que quedan en depósito</label><div id="fdLin"></div>
+      <div style="position:relative;margin-top:8px"><input id="fdAdd" placeholder="+ Agregar artículo (nombre o código)" autocomplete="off"><ul class="res" id="fdRes" hidden></ul></div></div>
+    <div style="grid-column:1/-1"><button class="y" style="width:100%">${depForm.id?'Guardar cambios':'Guardar venta en depósito'}</button></div>
+   </form>`;
+  renderDepLin();if(!dl.open)dl.showModal();
+  $('#fdAdd').addEventListener('input',e=>{const q=norm(e.target.value),ul=$('#fdRes');if(q.length<2){ul.hidden=true;return}const R=productos.filter(p=>norm(p.cod+' '+p.nom).includes(q)).slice(0,8);ul._r=R;ul.hidden=!R.length;ul.innerHTML=R.map((p,i)=>`<li data-pi="${i}"><span>${esc(p.nom)}<br><span class="mut">Cód. ${esc(p.cod)}</span></span></li>`).join('')});
+  $('#fdRes').addEventListener('click',e=>{const li=e.target.closest('li');if(!li)return;const p=$('#fdRes')._r[+li.dataset.pi];if(!depForm.lineas.some(l=>l.cod===p.cod))depForm.lineas.push({id:p.id,cod:p.cod,nom:p.nom,cant:1});$('#fdAdd').value='';$('#fdRes').hidden=true;renderDepLin()});
+  $('#fDep').addEventListener('submit',async ev=>{ev.preventDefault();const L=depForm.lineas.filter(l=>+l.cant>0);if(!L.length){toast('Agregá al menos un artículo');return}
+    try{const id=await rpc('deposito_guardar',{p_token:token,p:{id:depForm.id||'',cliente:$('#fdCli').value.trim(),clienteId:depForm.clienteId||'',tel:$('#fdTel').value.trim(),comprobante:$('#fdComp').value.trim(),fecha:$('#fdFecha').value,nota:$('#fdNota').value.trim(),presupuestoId:depForm.presupuestoId||'',lineas:L}});
+      dl.close();toast('Guardado '+id);await cargarDeps();if(!$('#v-entregas').hidden){renderEnts()}else{ver('entregas');tabEnt('dep')}}catch(x){toast(x.code==='SIN_ARTICULOS'?'Agregá al menos un artículo':err(x))}})}
+function renderDepLin(){$('#fdLin').innerHTML=depForm.lineas.length?`<table class="hist"><tbody>${depForm.lineas.map((l,i)=>`<tr><td>${esc(l.nom)}<div class="mut">Cód. ${esc(l.cod||'')}</div></td><td class="n"><input type="number" min="0" step="any" inputmode="decimal" data-dq="${i}" value="${esc(l.cant)}" style="width:90px" aria-label="Cantidad"></td><td><button type="button" class="x" data-dx="${i}" aria-label="Quitar">×</button></td></tr>`).join('')}</tbody></table>`:'<div class="mut">Todavía no agregaste artículos.</div>';
+  $('#fdLin').oninput=e=>{const i=e.target.dataset.dq;if(i!=null)depForm.lineas[+i].cant=+e.target.value||0};
+  $('#fdLin').onclick=e=>{const i=e.target.dataset.dx;if(i!=null){depForm.lineas.splice(+i,1);renderDepLin()}}}
+function depDesdePres(p){const L=(p.lineas||[]).filter(l=>+l.cant>0);if(!L.length){toast('El presupuesto no tiene artículos');return}formDep({presupuestoId:p.id||'',cliente:p.cliente||'',clienteId:p.clienteId||'',tel:p.tel||'',lineas:L})}
+function pedirRetiro(d){const L=(d.lineas||[]).map(l=>({id:l.id,cod:l.cod,nom:l.nom,cant:depQueda(l),max:depQueda(l)})).filter(l=>l.cant>0);if(!L.length)return toast('No le queda nada por retirar');
+  formEnt({depositoId:d.id,cliente:d.cliente,clienteId:d.clienteId||'',tel:d.tel||'',direccion:'',nota:'Retiro de depósito '+d.id,lineas:L})}
+$('#dWrap').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const ds=b.dataset,d=deps.find(x=>x.id===(ds.dret||ds.ded||ds.danu));if(!d)return;
+  if(ds.dret)pedirRetiro(d);if(ds.ded)formDep(d);
+  if(ds.danu){if(!confirm('¿Anular la venta en depósito '+d.id+' de '+d.cliente+'? Deja de sumarse al stock.'))return;try{await rpc('deposito_anular',{p_token:token,p_id:d.id});await cargarDeps();renderEnts();toast('Anulada')}catch(x){toast(err(x))}}});
+['#dBus','#dVer'].forEach(s=>$(s).addEventListener(s==='#dBus'?'input':'change',renderDep));
+$('#dNuevo').addEventListener('click',()=>formDep({}));
+$('#histWrap').addEventListener('click',e=>{const id=e.target.dataset.depo;if(!id)return;const h=hist.find(x=>x.id===id);if(h)depDesdePres(h)});
+$('#btnDeposito').addEventListener('click',async()=>{if(!ped.lineas.length){toast('No hay artículos');return}const b=$('#btnDeposito');b.disabled=true;const ok=await guardar(true);b.disabled=false;if(!ok)return;depDesdePres(ped)});
 function ver(v){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));['nuevo','historial','articulos','clientes','entregas','ventas','compras','datos','usuarios'].forEach(x=>$('#v-'+x).hidden=x!==v);
   if(v==='ventas')cargarVentas();if(v==='compras')cargarCompras();
   if(v==='articulos')cargarArts();
