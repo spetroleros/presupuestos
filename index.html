@@ -73,6 +73,11 @@ summary{cursor:pointer;min-height:32px}
 pre{overflow-x:auto;white-space:pre-wrap;word-break:break-all;font-size:12px;background:var(--bg);border:2px solid var(--line);border-radius:10px;padding:10px;max-height:160px}
 ol li{margin-bottom:6px}
 @media(max-width:600px){.hist thead{display:none}.hist tr{display:grid;padding:8px 0;border-bottom:1px solid var(--line)}.hist td{border:0;padding:2px 0}}
+.vgraf{position:relative}.vgraf svg{display:block;width:100%;height:auto}.vgraf .bar{fill:#213b8b}.vgraf .hit:hover+.bar,.vgraf .bar.on{fill:#00a36f}
+.vgraf .ax{font:12px Archivo,sans-serif;fill:var(--mut)}.vgraf .gl{stroke:var(--line);stroke-width:1}
+.vtip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);padding:6px 10px;border-radius:8px;font-size:13px;white-space:nowrap;transform:translate(-50%,-110%);z-index:2}
+#venKpis .big{font-size:clamp(22px,5.4vw,30px);overflow-wrap:anywhere}
+.pbar{height:6px;border-radius:3px;background:#00a36f;margin-top:4px}
 </style>
 <style>
 .login{max-width:420px;margin:8vh auto;padding:0 16px}
@@ -143,6 +148,7 @@ dialog .in{padding:18px;max-height:80vh;overflow:auto}
     <button data-v="articulos">Artículos</button>
     <button data-v="clientes">Clientes</button>
     <button data-v="entregas">Entregas</button>
+    <button data-v="ventas" id="navVen" hidden>Ventas</button>
     <button data-v="datos">Precios</button>
     <button data-v="usuarios" id="navUsu" hidden>Usuarios</button>
   </nav>
@@ -320,6 +326,27 @@ dialog .in{padding:18px;max-height:80vh;overflow:auto}
     <div id="ent-hechas" hidden><div class="box"><input id="hBus" placeholder="Buscar cliente o N°"></div><div id="hWrap"></div></div>
   </section>
 
+  <section id="v-ventas" hidden>
+    <div class="row" style="margin-bottom:12px">
+      <h2 style="font-size:28px">Ventas</h2>
+      <div class="seg" id="venPer" style="margin-left:auto"><button data-p="7">7 días</button><button data-p="30" class="on">30 días</button><button data-p="mes">Este mes</button><button data-p="90">3 meses</button><button data-p="365">12 meses</button></div>
+    </div>
+    <div class="box row" style="gap:12px">
+      <div><label for="venD">Desde</label><input type="date" id="venD"></div>
+      <div><label for="venH">Hasta</label><input type="date" id="venH"></div>
+      <p class="mut" id="venEst" style="margin:18px 0 0;flex:1;min-width:220px"></p>
+    </div>
+    <div id="venAviso" class="box mut" hidden>Todavía no hay ventas cargadas. En D&amp;D Soft tocá el favorito <b>Actualizar precios SP</b>: la primera vez trae las ventas del último año (tarda un par de minutos).</div>
+    <div id="venCuerpo">
+      <div class="kpis" id="venKpis"></div>
+      <div class="box"><div class="row" style="margin-bottom:8px"><b id="venGTit">Ventas por día</b><span class="mut" style="margin-left:auto">Total facturado, con IVA</span></div><div id="venGraf" class="vgraf"></div></div>
+      <div class="box">
+        <div class="row" style="margin-bottom:10px"><b>Qué se vendió</b><div class="seg" id="venAgr" style="margin-left:auto"><button data-a="art" class="on">Artículos</button><button data-a="prov">Proveedor</button><button data-a="rubro">Rubro</button></div></div>
+        <input id="venBus" placeholder="Buscar artículo" style="margin-bottom:10px">
+        <div class="scroll" id="venTabla"></div>
+      </div>
+    </div>
+  </section>
   <section id="v-datos" hidden>
     <h2 style="font-size:28px;margin-bottom:12px">Precios y clientes</h2>
     <div class="box" id="datosInfo">Cargando…</div>
@@ -428,7 +455,7 @@ $('#btnSalir').addEventListener('click',()=>salir(false));
 async function entrar(){
   yo=await rpc('yo',{p_token:token});
   $('#v-login').hidden=true;$('#app').hidden=false;$('#nav').hidden=false;$('#who').hidden=false;
-  $('#whoName').textContent=yo.nombre;$('#navUsu').hidden=yo.rol!=='admin';$('#syncBox').hidden=yo.rol!=='admin';$('#corBox').hidden=yo.rol!=='admin';cargarCorralon();
+  $('#whoName').textContent=yo.nombre;$('#navUsu').hidden=yo.rol!=='admin';$('#navVen').hidden=yo.rol!=='admin';$('#syncBox').hidden=yo.rol!=='admin';$('#corBox').hidden=yo.rol!=='admin';cargarCorralon();
   await cargarCatalogo();ver('nuevo');
 }
 
@@ -872,7 +899,63 @@ function tabEnt(t){entTab=t;document.querySelectorAll('#entTabs button').forEach
 $('#entTabs').addEventListener('click',e=>{if(e.target.dataset.t)tabEnt(e.target.dataset.t)});
 
 /* ---------- vistas ---------- */
-function ver(v){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));['nuevo','historial','articulos','clientes','entregas','datos','usuarios'].forEach(x=>$('#v-'+x).hidden=x!==v);
+/* ---- módulo ventas ---- */
+let venData=null,venAgr='art';
+const isoD=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+function venPeriodo(p){const h=new Date(),d=new Date();if(p==='mes')d.setDate(1);else d.setDate(d.getDate()-(+p-1));$('#venD').value=isoD(d);$('#venH').value=isoD(h);
+  document.querySelectorAll('#venPer button').forEach(b=>b.classList.toggle('on',b.dataset.p===String(p)))}
+async function cargarVentas(){if(!$('#venD').value)venPeriodo(30);const d=$('#venD').value,h=$('#venH').value;if(!d||!h||h<d)return;
+  $('#venTabla').innerHTML='<div class="empty">Cargando…</div>';
+  try{venData=await rpc('ventas_reporte',{p_token:token,p_desde:d,p_hasta:h})}catch(e){$('#venTabla').innerHTML=`<div class="empty">${esc(MSJ[e.message]||e.message)}</div>`;return}
+  const e=venData.estado;$('#venAviso').hidden=!!e;$('#venCuerpo').hidden=!e;
+  $('#venEst').textContent=e?`Ventas de D&D cargadas del ${fDia(e.desde)} al ${fDia(e.hasta)} · actualizado ${new Date(e.fecha).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short'})}`:'';
+  if(e)renderVentas()}
+function renderVentas(){const v=venData,d=$('#venD').value,h=$('#venH').value;
+  const nd=Math.round((new Date(h)-new Date(d))/864e5)+1,conVta=v.dias.filter(x=>+x.t>0).length;
+  const var_=v.totalAnt>0?(v.total/v.totalAnt-1)*100:null;
+  $('#venKpis').innerHTML=`<div class="kpi az"><span class="big">${fmt(v.total)}</span><span class="mut">vendido en ${nd} días</span></div>
+   <div class="kpi ${var_!=null&&var_<0?'bad':''}"><span class="big">${var_==null?'—':(var_>0?'+':'')+var_.toFixed(1).replace('.',',')+'%'}</span><span class="mut">contra los ${nd} días anteriores (${fmt(v.totalAnt)})</span></div>
+   <div class="kpi"><span class="big">${fmt(conVta?v.total/conVta:0)}</span><span class="mut">promedio por día con ventas (${conVta} días)</span></div>
+   <div class="kpi"><span class="big">${esc(v.productos.filter(p=>+p.cant>0).length)}</span><span class="mut">artículos distintos vendidos</span></div>`;
+  graficoVentas(d,h,nd);renderVenTabla()}
+function graficoVentas(d,h,nd){const m=new Map(venData.dias.map(x=>[x.f,+x.t]));const mes=nd>92,sem=!mes&&nd>45;
+  const grp=new Map();const MES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+  for(let x=new Date(d+'T12:00');isoD(x)<=h;x.setDate(x.getDate()+1)){const f=isoD(x);let k,l;
+    if(mes){k=f.slice(0,7);l=MES[x.getMonth()]+' '+String(x.getFullYear()).slice(2)}
+    else if(sem){const y=new Date(x);y.setDate(y.getDate()-((y.getDay()+6)%7));k=isoD(y);l='sem. '+y.getDate()+'/'+(y.getMonth()+1)}
+    else{k=f;l=x.getDate()+'/'+(x.getMonth()+1)}
+    const g=grp.get(k)||{l,t:0,dia:['dom','lun','mar','mié','jue','vie','sáb'][x.getDay()]};g.t+=m.get(f)||0;grp.set(k,g)}
+  $('#venGTit').textContent='Ventas por '+(mes?'mes':sem?'semana':'día');
+  const G=[...grp.values()],W=Math.max(300,Math.round($('#venGraf').clientWidth||900)),H=W<600?220:260,L=W<600?50:64,B=28,T=10,pw=W-L-8,ph=H-B-T,mx=Math.max(1,...G.map(g=>g.t));
+  const paso=10**Math.floor(Math.log10(mx/4)),st=[1,2,2.5,5,10].map(k=>k*paso).find(k=>mx/k<=5),top=Math.ceil(mx/st)*st;
+  const bw=pw/G.length,gap=Math.min(2,bw*.2),y=v=>T+ph-v/top*ph,cada=Math.ceil(G.length/Math.max(4,Math.floor(W/64)));
+  const corto=v=>v>=1e6?(v/1e6).toLocaleString('es-AR',{maximumFractionDigits:1})+' M':v>=1e3?Math.round(v/1e3)+' mil':String(v);
+  let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Ventas por ${mes?'mes':sem?'semana':'día'}">`;
+  for(let v=0;v<=top+1e-6;v+=st)s+=`<line class="gl" x1="${L}" x2="${W-8}" y1="${y(v)}" y2="${y(v)}"/><text class="ax" x="${L-6}" y="${y(v)+4}" text-anchor="end">$${corto(v)}</text>`;
+  G.forEach((g,i)=>{const x=L+i*bw+gap/2,w=Math.max(1,bw-gap),hh=Math.max(0,ph-(y(g.t)-T)),r=Math.min(4,w/2,hh);
+    const yy=y(g.t);const path=hh>0?`M${x},${T+ph}V${yy+r}Q${x},${yy} ${x+r},${yy}H${x+w-r}Q${x+w},${yy} ${x+w},${yy+r}V${T+ph}Z`:'';
+    s+=`<g data-i="${i}"><rect class="hit" x="${L+i*bw}" y="${T}" width="${bw}" height="${ph}" fill="transparent"/><path class="bar" d="${path}"/></g>`;
+    if(i%cada===0)s+=`<text class="ax" x="${x+w/2}" y="${H-8}" text-anchor="middle">${esc(g.l)}</text>`});
+  s+=`</svg><div class="vtip" hidden></div>`;const el=$('#venGraf');el.innerHTML=s;const tip=el.querySelector('.vtip');
+  el.querySelector('svg').addEventListener('mousemove',e=>{const gg=e.target.closest('g[data-i]');el.querySelectorAll('.bar.on').forEach(b=>b.classList.remove('on'));if(!gg){tip.hidden=true;return}
+    const g=G[+gg.dataset.i];gg.querySelector('.bar').classList.add('on');const r=el.getBoundingClientRect(),b=gg.querySelector('.hit').getBoundingClientRect();
+    tip.hidden=false;tip.innerHTML=`<b>${esc(mes||sem?g.l:g.dia+' '+g.l)}</b> · ${fmt(g.t)}`;tip.style.left=(b.left+b.width/2-r.left)+'px';tip.style.top=(Math.max(e.clientY-r.top,20))+'px'});
+  el.querySelector('svg').addEventListener('mouseleave',()=>{tip.hidden=true;el.querySelectorAll('.bar.on').forEach(b=>b.classList.remove('on'))})}
+function renderVenTabla(){const P=venData.productos,tot=venData.total||1,q=$('#venBus').value.trim().toLowerCase();$('#venBus').hidden=venAgr!=='art';
+  const vs=(a,b)=>b>0?((a/b-1)*100):null,pct=x=>x==null?'<span class="mut">nuevo</span>':`<span class="${x<0?'up':'dn'}">${x>0?'+':''}${x.toFixed(0)}%</span>`;
+  if(venAgr==='art'){const L=P.filter(p=>!q||String(p.nom).toLowerCase().includes(q)||String(p.cod)===q).slice(0,200);
+    $('#venTabla').innerHTML=L.length?`<table class="arts"><thead><tr><th>Artículo</th><th class="n">Cantidad</th><th class="n">Total</th><th class="n hm">% del total</th><th class="n hm">vs. antes</th><th class="n hm">Stock</th></tr></thead><tbody>${L.map(p=>`<tr><td class="nm"><b>${esc(p.nom)}</b><div class="mut">${esc([p.cod,p.prov,p.rubro].filter(Boolean).join(' · '))}</div></td><td class="n">${esc(fnum(p.cant))}</td><td class="n"><b>${fmt(p.total)}</b></td><td class="n hm">${(p.total/tot*100).toFixed(1).replace('.',',')}%<div class="pbar" style="width:${Math.max(2,Math.min(100,p.total/P[0].total*100))}%"></div></td><td class="n hm">${pct(vs(+p.total,+p.antTotal))}</td><td class="n hm">${p.stock==null?'—':esc(fnum(p.stock))}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">No hay ventas en este período.</div>';return}
+  const k=venAgr==='prov'?'prov':'rubro',m=new Map();for(const p of P){const n=p[k]||'Sin '+(k==='prov'?'proveedor':'rubro');const g=m.get(n)||{n,t:0,a:0,c:0};g.t+=+p.total;g.a+=+(p.antTotal||0);g.c++;m.set(n,g)}
+  const G=[...m.values()].sort((a,b)=>b.t-a.t);
+  $('#venTabla').innerHTML=`<table class="arts"><thead><tr><th>${k==='prov'?'Proveedor':'Rubro'}</th><th class="n">Artículos</th><th class="n">Total</th><th class="n hm">% del total</th><th class="n hm">vs. antes</th></tr></thead><tbody>${G.map(g=>`<tr><td class="nm"><b>${esc(g.n)}</b></td><td class="n">${g.c}</td><td class="n"><b>${fmt(g.t)}</b></td><td class="n hm">${(g.t/tot*100).toFixed(1).replace('.',',')}%<div class="pbar" style="width:${Math.max(2,g.t/G[0].t*100)}%"></div></td><td class="n hm">${pct(vs(g.t,g.a))}</td></tr>`).join('')}</tbody></table>`}
+const fnum=n=>(+n||0).toLocaleString('es-AR',{maximumFractionDigits:2});
+$('#venPer').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;venPeriodo(b.dataset.p);cargarVentas()});
+['#venD','#venH'].forEach(i=>$(i).addEventListener('change',()=>{document.querySelectorAll('#venPer button').forEach(b=>b.classList.remove('on'));cargarVentas()}));
+$('#venAgr').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;venAgr=b.dataset.a;document.querySelectorAll('#venAgr button').forEach(x=>x.classList.toggle('on',x===b));renderVenTabla()});
+$('#venBus').addEventListener('input',renderVenTabla);
+let venRz;addEventListener('resize',()=>{clearTimeout(venRz);venRz=setTimeout(()=>{if(venData&&!$('#v-ventas').hidden)renderVentas()},200)});
+function ver(v){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));['nuevo','historial','articulos','clientes','entregas','ventas','datos','usuarios'].forEach(x=>$('#v-'+x).hidden=x!==v);
+  if(v==='ventas')cargarVentas();
   if(v==='articulos')cargarArts();
   if(v==='entregas'){tabEnt(entTab);cargarEnts()}
   if(v==='clientes'){tabCli(cliTab);if(cliTab!=='pagos')cargarPagos()}

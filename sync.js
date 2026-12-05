@@ -48,6 +48,35 @@ const saldos = async (get, N, msg, token, call) => {
   return "<br><b style=color:#00a36f>Saldos: " + r.clientes + " clientes deben $" + Math.round(total).toLocaleString("es-AR") + ".</b>" +
     (dudas.length ? "<br><span style=color:#c62828>Revisar en D&amp;D: " + dudas.join(", ") + "</span>" : "");
 };
+// Ventas por artículo y por día: informe "Productos facturados entre fechas"
+const ventas = async (get, N, msg, token, call) => {
+  const iso = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  const est = await call("ventas_estado", { p_token: token });
+  const hoy = new Date();
+  const ini = new Date(hoy);
+  if (est && est.hasta) { const h = new Date(est.hasta + "T12:00"); ini.setTime(h.getTime()); ini.setDate(ini.getDate() - 3); }
+  else ini.setDate(ini.getDate() - 364);
+  const dias = [];
+  for (const d = new Date(ini); iso(d) <= iso(hoy); d.setDate(d.getDate() + 1)) dias.push(iso(d));
+  const filas = [];
+  let k = 0;
+  const uno = async (f) => {
+    const t = await get("index.php?module=Reports&action=SaveAndRun&record=16&folderid=2&fecha=" + f + "&fecha2=" + f);
+    const d = new DOMParser().parseFromString(t, "text/html");
+    for (const r of [...d.querySelectorAll("#talba_Contenido tr")].slice(1)) {
+      const c = [...r.children].map((x) => x.innerText.trim());
+      if (c.length >= 4 && c[0]) filas.push([f, c[0], c[1], N(c[2]), N(c[3])]);
+    }
+    msg("Leyendo ventas... " + ++k + "/" + dias.length + " días");
+  };
+  for (let i = 0; i < dias.length; i += 6) await Promise.all(dias.slice(i, i + 6).map(uno));
+  msg("Guardando ventas...");
+  for (let i = 0; i < dias.length; i += 60) {
+    const tramo = dias.slice(i, i + 60), d1 = tramo[0], d2 = tramo[tramo.length - 1];
+    await call("ventas_cargar", { p_token: token, p: { desde: d1, hasta: d2, filas: filas.filter((x) => x[0] >= d1 && x[0] <= d2) } });
+  }
+  return "<br><b style=color:#00a36f>Ventas: " + dias.length + " días actualizados.</b>";
+};
 (async () => {
   if (!/dydsoft/.test(location.host)) {
     alert("Abrí D&D Soft primero");
@@ -59,7 +88,7 @@ const saldos = async (get, N, msg, token, call) => {
   d.style.cssText =
     "position:fixed;inset:20px;z-index:99999;background:#fff;border:4px solid #00a36f;border-radius:12px;padding:20px;font:17px sans-serif;display:flex;flex-direction:column;gap:12px;max-width:420px;margin:auto;height:max-content";
   d.innerHTML =
-    "<b style=color:#213b8b;font-size:22px>Actualizar precios SP</b><div style=font-size:14px;color:#555>Precios, stock, clientes y saldos</div><input id=spu placeholder=Usuario style=font-size:17px;padding:10px><input id=spc type=password placeholder=Clave style=font-size:17px;padding:10px><button id=spb style=font-size:18px;padding:12px;background:#00a36f;color:#fff;border:0;border-radius:8px>Actualizar</button><div id=spm></div><button id=spx style=padding:8px>Cerrar</button>";
+    "<b style=color:#213b8b;font-size:22px>Actualizar precios SP</b><div style=font-size:14px;color:#555>Precios, stock, clientes, saldos y ventas</div><input id=spu placeholder=Usuario style=font-size:17px;padding:10px><input id=spc type=password placeholder=Clave style=font-size:17px;padding:10px><button id=spb style=font-size:18px;padding:12px;background:#00a36f;color:#fff;border:0;border-radius:8px>Actualizar</button><div id=spm></div><button id=spx style=padding:8px>Cerrar</button>";
   document.body.appendChild(d);
   const m = d.querySelector("#spm");
   d.querySelector("#spx").onclick = () => d.remove();
@@ -168,6 +197,11 @@ const saldos = async (get, N, msg, token, call) => {
         sal = await saldos(get, N, (t) => (m.textContent = t), l.token, call);
       } catch (e) {
         sal = "<br><span style=color:#c62828>Los saldos no se pudieron traer: " + e.message + "</span>";
+      }
+      try {
+        sal += await ventas(get, N, (t) => (m.textContent = t), l.token, call);
+      } catch (e) {
+        sal += "<br><span style=color:#c62828>Las ventas no se pudieron traer: " + e.message + "</span>";
       }
       await call("logout", { p_token: l.token });
       m.innerHTML =
