@@ -57,6 +57,7 @@ button:disabled{opacity:.45;cursor:default}
 .msg{white-space:pre-wrap;font:14px/1.45 ui-monospace,Menlo,monospace;background:var(--bg);border:2px dashed var(--line);border-radius:10px;padding:12px;max-height:260px;overflow:auto}
 .btnlike{display:inline-flex;align-items:center;margin:0;font:600 15px Archivo,sans-serif;min-height:44px;border-radius:10px;padding:10px 16px;cursor:pointer;border:2px solid var(--ink);background:var(--bg)}
 .btnlike.off{opacity:.45;pointer-events:none}
+a.btnlike{text-decoration:none;color:var(--ink)}
 #btnDictar.rec{background:#c62828;border-color:#c62828;color:#fff}
 .thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.thumbs:empty{display:none}
 .thumbs div{position:relative}.thumbs img{width:84px;height:84px;object-fit:cover;border-radius:8px;border:2px solid var(--line);display:block}
@@ -134,6 +135,7 @@ dialog .in{padding:18px;max-height:80vh;overflow:auto}
     <button data-v="nuevo" class="on">Nuevo</button>
     <button data-v="historial">Historial</button>
     <button data-v="articulos">Artículos</button>
+    <button data-v="clientes">Clientes</button>
     <button data-v="datos">Precios</button>
     <button data-v="usuarios" id="navUsu" hidden>Usuarios</button>
   </nav>
@@ -263,6 +265,39 @@ dialog .in{padding:18px;max-height:80vh;overflow:auto}
     <dialog id="dlgArt"><div class="in" id="dlgIn"></div></dialog>
   </section>
 
+  <section id="v-clientes" hidden>
+    <div class="row" style="margin-bottom:12px">
+      <h2 style="font-size:28px">Clientes</h2>
+      <div class="seg" id="cliTabs" style="margin-left:auto"><button data-t="todos" class="on">Clientes</button><button data-t="deudores">Deudores</button><button data-t="pagos">Pagos</button></div>
+    </div>
+    <div class="kpis" id="cliKpis"></div>
+    <div id="cliAviso" class="box mut" hidden></div>
+    <div id="cli-lista">
+      <div class="box"><label for="cliBus">Buscar cliente</label><input id="cliBus" placeholder="Nombre, razón social o CUIT" autocomplete="off"></div>
+      <div class="box"><div class="scroll" id="cliTabla"></div></div>
+    </div>
+    <div id="cli-pagos" hidden>
+      <div class="box">
+        <h2 style="font-size:20px;margin-bottom:4px">Registrar un pago</h2>
+        <p class="mut" style="margin-top:0">Queda <b>Pendiente</b> hasta que lo cargues en D&amp;D Soft. Ahí lo marcás <b>En D&amp;D</b>.</p>
+        <form id="fPago" class="f2">
+          <div style="grid-column:1/-1;position:relative"><label for="pgCli">Cliente</label><input id="pgCli" autocomplete="off" required placeholder="Nombre o CUIT"><ul class="res" id="pgRes" hidden></ul></div>
+          <div><label for="pgMonto">Monto $</label><input id="pgMonto" type="number" min="1" step="any" inputmode="decimal" required></div>
+          <div><label for="pgFecha">Fecha</label><input id="pgFecha" type="date" required></div>
+          <div><label for="pgMedio">Medio</label><select id="pgMedio"><option>Transferencia</option><option>Efectivo</option><option>Mercado Pago</option><option>Cheque</option><option>Tarjeta</option><option>Otro</option></select></div>
+          <div><label for="pgRef">N° de operación / cheque</label><input id="pgRef"></div>
+          <div style="grid-column:1/-1"><label for="pgNota">Nota</label><input id="pgNota"></div>
+          <div><button class="y" style="width:100%">Guardar pago</button></div>
+        </form>
+      </div>
+      <div class="box">
+        <div class="row" style="margin-bottom:8px"><h2 style="font-size:20px">Pagos registrados</h2><select id="pgFiltro" style="max-width:220px;margin-left:auto"><option value="Pendiente">Pendientes de cargar</option><option value="">Todos</option></select></div>
+        <div class="scroll" id="pgTabla"></div>
+      </div>
+    </div>
+    <dialog id="dlgCli"><div class="in" id="dlgCliIn"></div></dialog>
+  </section>
+
   <section id="v-datos" hidden>
     <h2 style="font-size:28px;margin-bottom:12px">Precios y clientes</h2>
     <div class="box" id="datosInfo">Cargando…</div>
@@ -298,6 +333,7 @@ dialog .in{padding:18px;max-height:80vh;overflow:auto}
         <div><label for="cTel">Teléfono / WhatsApp</label><input id="cTel" inputmode="tel"></div>
         <div><label for="cEmail">Email</label><input id="cEmail" type="email"></div>
         <div style="grid-column:1/-1"><label for="cPie">Nota al pie</label><input id="cPie"></div>
+        <div style="grid-column:1/-1"><label for="cTransf">Datos para transferir (van en el recordatorio de deuda)</label><input id="cTransf" placeholder="Ej: Alias spetroleros.mp · CBU … · titular …"></div>
         <div><button class="y" style="width:100%">Guardar datos</button></div>
       </form>
     </div>
@@ -503,7 +539,7 @@ $('#btnCopDD').addEventListener('click',async()=>{try{await navigator.clipboard.
 $('#btnCopBm').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(BM);$('#bmEstado').textContent='Código copiado. Seguí el paso 1.'}catch(e){$('#bmEstado').textContent='No pude copiar automáticamente.'}});
 
 /* ---------- datos del corralón e impresión ---------- */
-let cor={};const CF=[['cNombre','nombre'],['cRazon','razon'],['cCuit','cuit'],['cIva','iva'],['cDir','direccion'],['cLoc','localidad'],['cTel','telefono'],['cEmail','email'],['cPie','pie']];
+let cor={};const CF=[['cNombre','nombre'],['cRazon','razon'],['cCuit','cuit'],['cIva','iva'],['cDir','direccion'],['cLoc','localidad'],['cTel','telefono'],['cEmail','email'],['cPie','pie'],['cTransf','transferencia']];
 async function cargarCorralon(){try{cor=await rpc('corralon_get',{p_token:token})||{}}catch(e){cor={}}CF.forEach(([i,k])=>$('#'+i).value=cor[k]||'')}
 $('#fCor').addEventListener('submit',async e=>{e.preventDefault();const v={};CF.forEach(([i,k])=>v[k]=$('#'+i).value.trim());try{await rpc('corralon_set',{p_token:token,p:v});cor=v;toast('Datos guardados')}catch(x){toast(err(x))}});
 async function guardar(silencioso){if(!ped.lineas.length){toast('No hay artículos');return false}
@@ -638,9 +674,78 @@ $('#auPrint').addEventListener('click',()=>{const L=filtrarAum();if(!L.length)re
 function tabArt(t){artTab=t;document.querySelectorAll('#artTabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));['lista','reponer','aumentos'].forEach(x=>$('#art-'+x).hidden=x!==t);renderArts()}
 $('#artTabs').addEventListener('click',e=>{if(e.target.dataset.t)tabArt(e.target.dataset.t)});
 
+/* ---------- clientes ---------- */
+let cliTab='todos',cliData={clientes:[]},tCliBus=0,pagos=[],pgSel=null;
+const hoyISO=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)};
+const fDia=f=>f?new Date(String(f).length===10?f+'T12:00':f).toLocaleDateString('es-AR'):'';
+const diasDesde=f=>f?Math.floor((Date.now()-new Date(f+'T12:00'))/864e5):null;
+async function cargarClientes(){const deuda=cliTab==='deudores';
+  try{cliData=await rpc('clientes_lista',{p_token:token,p_q:$('#cliBus').value,p_deuda:deuda})}catch(e){if(e.code!=='SESION_VENCIDA')$('#cliTabla').innerHTML='<div class="empty">No pude cargar los clientes.</div>';return}
+  renderCliKpis();renderClientes()}
+function renderCliKpis(){const f=cliData.saldosAct;
+  $('#cliKpis').innerHTML=`<button class="kpi bad" data-k="deudores"><span class="big">${fmt(cliData.totalDeuda||0)}</span><span class="mut">deuda total de clientes</span></button><button class="kpi bad" data-k="deudores"><span class="big">${esc(cliData.nDeudores||0)}</span><span class="mut">clientes con saldo</span></button><button class="kpi" data-k="pagos"><span class="big" id="kPend">${esc(pagos.filter(p=>p.estado==='Pendiente').length||'·')}</span><span class="mut">pagos sin cargar en D&amp;D</span></button>`;
+  const av=$('#cliAviso');av.hidden=!!f;av.innerHTML='Los <b>saldos</b> todavía no se trajeron de D&amp;D Soft. Fichas, presupuestos, pagos y recordatorios ya funcionan; los saldos aparecen cuando conectemos la lectura de cuentas corrientes.';
+  if(f){av.hidden=false;av.textContent='Saldos de D&D Soft al '+new Date(f).toLocaleString('es-AR',{dateStyle:'medium',timeStyle:'short'})+'.'}}
+$('#cliKpis').addEventListener('click',e=>{const k=e.target.closest('[data-k]');if(k)tabCli(k.dataset.k)});
+function renderClientes(){const L=cliData.clientes||[];const deuda=cliTab==='deudores';
+  if(!L.length){$('#cliTabla').innerHTML=`<div class="empty">${deuda?(cliData.saldosAct?'No hay clientes con deuda.':'Todavía no hay saldos traídos de D&amp;D.'):'No encontré clientes.'}</div>`;return}
+  $('#cliTabla').innerHTML=`<table class="arts"><thead><tr><th>Cliente</th><th class="hm">Teléfono</th><th class="n">Presup.</th><th class="n">Saldo</th><th></th></tr></thead><tbody>${L.map(c=>{const d=diasDesde(c.desde);return`<tr><td class="nm"><button class="lnk" data-cli="${esc(c.id)}">${esc(c.nom)}</button><div class="mut">${esc([c.cuit,c.iva].filter(Boolean).join(' · '))}</div></td>
+    <td class="hm mut">${esc(c.tel||'—')}</td><td class="n"><span class="cl mut">Presup. </span>${c.npres?esc(c.npres)+'<div class="mut">'+esc(fDia(c.ultpres))+'</div>':'<span class="mut">—</span>'}</td>
+    <td class="n"><span class="cl mut">Saldo </span>${c.saldo>0?`<b class="up">${fmt(c.saldo)}</b>${d!=null?`<div class="mut">hace ${d} días</div>`:''}`:c.saldo!=null?'<span class="dn">Al día</span>':'<span class="mut">—</span>'}${c.pend>0?`<div class="mut">pagó ${fmt(c.pend)} sin cargar</div>`:''}</td>
+    <td class="n">${c.saldo>0?`<a class="btnlike" style="min-height:38px;padding:6px 12px;font-size:14px" target="_blank" rel="noopener" href="${esc(urlRecordatorio(c))}">📲 Recordar</a>`:''}</td></tr>`}).join('')}</tbody></table>`}
+function textoRecordatorio(c){const nom=String(c.nom||'').split(/[ ,]/)[0];const pend=+c.pend||0;
+  return[`Hola ${nom}! Te escribimos de SPetroleros.`,'',`Según nuestra cuenta corriente tenés un saldo pendiente de *${fmt(c.saldo)}*${c.desde?` (desde el ${fDia(c.desde)})`:''}.`+(pend?` Ya tenemos registrado un pago de ${fmt(pend)} que todavía estamos imputando.`:''),...(cor.transferencia?['',`Podés transferir a: ${cor.transferencia}`]:[]),'','Cuando pagues, mandanos el comprobante por acá. ¡Gracias!'].join('\n')}
+function urlRecordatorio(c){const t=telWa(c.telWa||c.tel);return(t?`https://wa.me/${t}?text=`:'https://wa.me/?text=')+encodeURIComponent(textoRecordatorio(c))}
+$('#cliBus').addEventListener('input',()=>{clearTimeout(tCliBus);tCliBus=setTimeout(cargarClientes,250)});
+
+/* ficha */
+async function abrirFicha(id){const d=$('#dlgCli');$('#dlgCliIn').innerHTML='<div class="mut">Cargando…</div>';if(!d.open)d.showModal();
+  let f;try{f=await rpc('cliente_ficha',{p_token:token,p_id:id})}catch(e){$('#dlgCliIn').innerHTML='<div class="mut">No pude cargar la ficha.</div>';return}
+  const c=f.cliente;if(!c){$('#dlgCliIn').innerHTML='<div class="mut">Cliente no encontrado.</div>';return}
+  const pend=(f.pagos||[]).filter(p=>p.estado==='Pendiente').reduce((a,p)=>a+ +p.monto,0);c.pend=pend;
+  $('#dlgCliIn').innerHTML=`<div class="row"><h2 style="font-size:22px;color:var(--azul)">${esc(c.nom)}</h2><button data-x style="margin-left:auto">Cerrar</button></div>
+  <div class="mut">${esc([c.cuit&&'CUIT '+c.cuit,c.iva,c.dir].filter(Boolean).join(' · '))}</div>
+  <div class="kpis" style="margin-top:12px"><div class="kpi ${c.saldo>0?'bad':''}"><span class="big">${c.saldo!=null?fmt(c.saldo):'—'}</span><span class="mut">saldo en D&amp;D${c.desde?' · desde '+esc(fDia(c.desde)):''}</span></div><div class="kpi az"><span class="big">${esc((f.presupuestos||[]).length)}</span><span class="mut">presupuestos</span></div>${pend?`<div class="kpi"><span class="big">${fmt(pend)}</span><span class="mut">pagos sin cargar en D&amp;D</span></div>`:''}</div>
+  <div class="f2"><div><label for="fcTel">WhatsApp</label><input id="fcTel" inputmode="tel" value="${esc(c.telWa||c.tel||'')}" placeholder="299 412-3456"></div><div><label for="fcNota">Nota interna</label><input id="fcNota" value="${esc(c.nota||'')}" placeholder="Ej: paga a fin de mes"></div></div>
+  <div class="row" style="margin:12px 0"><button class="y" data-np>+ Presupuesto</button><button class="pri" data-pg>Registrar pago</button>${c.saldo>0?`<a class="btnlike" target="_blank" rel="noopener" data-rec href="${esc(urlRecordatorio(c))}">📲 Recordar deuda</a>`:''}</div>
+  <h3 style="margin:10px 0 4px">Presupuestos</h3>${(f.presupuestos||[]).length?`<table class="hist"><tbody>${f.presupuestos.map(p=>`<tr><td>${esc(fDia(p.fecha))}</td><td>${esc(p.id)}${p.dd?'<div class="mut">D&amp;D '+esc(p.dd)+'</div>':''}</td><td class="n"><b>${fmt(p.total)}</b></td><td><span class="tag">${esc(p.estado)}</span></td><td><button data-abr="${esc(p.id)}">Abrir</button></td></tr>`).join('')}</tbody></table>`:'<div class="mut">Sin presupuestos en la app.</div>'}
+  <h3 style="margin:14px 0 4px">Pagos registrados en la app</h3>${(f.pagos||[]).length?`<table class="hist"><tbody>${f.pagos.map(p=>`<tr><td>${esc(fDia(p.fecha))}</td><td>${esc(p.medio)}${p.referencia?' · '+esc(p.referencia):''}<div class="mut">${esc(p.autor||'')}</div></td><td class="n"><b>${fmt(p.monto)}</b></td><td><span class="tag${p.estado==='Pendiente'?' bad':''}">${esc(p.estado)}</span></td></tr>`).join('')}</tbody></table>`:'<div class="mut">Sin pagos registrados.</div>'}`;
+  const box=$('#dlgCliIn');box._c=c;
+  const guardarCampo=async(campo,v)=>{try{await rpc('cliente_set',{p_token:token,p_id:c.id,p:{[campo]:v}});if(campo==='telWa')c.telWa=v;toast('Guardado');const a=box.querySelector('[data-rec]');if(a)a.href=urlRecordatorio(c)}catch(e){toast(err(e))}};
+  $('#fcTel').addEventListener('change',e=>guardarCampo('telWa',e.target.value));$('#fcNota').addEventListener('change',e=>guardarCampo('nota',e.target.value));}
+$('#dlgCli').addEventListener('click',async e=>{const d=$('#dlgCli'),c=$('#dlgCliIn')._c;if(e.target===d||e.target.dataset.x!=null){d.close();return}if(!c)return;
+  if(e.target.dataset.np!=null){ped={id:null,lineas:[],cliente:c.nom,clienteId:c.id,tel:c.telWa||c.tel||'',cliDet:{cuit:c.cuit||'',iva:c.iva||'',dir:c.dir||''}};d.close();render();ver('nuevo')}
+  if(e.target.dataset.pg!=null){d.close();tabCli('pagos');pgSel={id:c.id,nom:c.nom};$('#pgCli').value=c.nom;$('#pgMonto').focus()}
+  const a=e.target.dataset.abr;if(a){let h=hist.find(x=>x.id===a);if(!h){await cargarHist();h=hist.find(x=>x.id===a)}if(h){ped={id:h.id,lineas:h.lineas||[],cliente:h.cliente||'',clienteId:h.clienteId||'',tel:h.tel||''};d.close();render();ver('nuevo')}}});
+$('#cliTabla').addEventListener('click',e=>{const id=e.target.dataset.cli;if(id)abrirFicha(id)});
+
+/* pagos */
+async function cargarPagos(){try{pagos=await rpc('pagos_listar',{p_token:token})}catch(e){pagos=[]}renderPagos();const k=$('#kPend');if(k)k.textContent=pagos.filter(p=>p.estado==='Pendiente').length||'0'}
+function renderPagos(){const f=$('#pgFiltro').value;const L=pagos.filter(p=>!f||p.estado===f);
+  if(!L.length){$('#pgTabla').innerHTML=`<div class="empty">${f?'No hay pagos pendientes de cargar en D&amp;D.':'Todavía no hay pagos registrados.'}</div>`;return}
+  const tot=L.reduce((a,p)=>a+ +p.monto,0);
+  $('#pgTabla').innerHTML=`<div class="mut" style="margin-bottom:6px">${L.length} pagos · ${fmt(tot)}</div><table class="arts"><thead><tr><th>Cliente</th><th>Fecha</th><th>Medio</th><th class="n">Monto</th><th>Estado</th></tr></thead><tbody>${L.map(p=>`<tr><td class="nm">${p.clienteId?`<button class="lnk" data-cli="${esc(p.clienteId)}">${esc(p.cliente)}</button>`:`<b>${esc(p.cliente)}</b>`}<div class="mut">${esc(p.autor||'')}${p.nota?' · '+esc(p.nota):''}</div></td><td>${esc(fDia(p.fecha))}</td><td>${esc(p.medio)}${p.referencia?'<div class="mut">'+esc(p.referencia)+'</div>':''}</td><td class="n"><b>${fmt(p.monto)}</b></td><td><select data-pe="${esc(p.id)}" aria-label="Estado">${['Pendiente','En D&D',...(esAdmin()||p.estado==='Anulado'?['Anulado']:[])].map(s=>`<option${s===p.estado?' selected':''}>${s}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table>`}
+$('#pgFiltro').addEventListener('change',renderPagos);
+$('#pgTabla').addEventListener('change',async e=>{const id=e.target.dataset.pe;if(!id)return;try{await rpc('pago_estado',{p_token:token,p_id:+id,p_estado:e.target.value});const p=pagos.find(x=>String(x.id)===id);if(p)p.estado=e.target.value;toast('Estado actualizado');renderPagos();const k=$('#kPend');if(k)k.textContent=pagos.filter(p=>p.estado==='Pendiente').length}catch(x){toast(err(x))}});
+$('#pgTabla').addEventListener('click',e=>{const id=e.target.dataset.cli;if(id)abrirFicha(id)});
+let tPg=0;
+$('#pgCli').addEventListener('input',e=>{pgSel=null;clearTimeout(tPg);const q=e.target.value.trim();const ul=$('#pgRes');if(q.length<2){ul.hidden=true;return}
+  tPg=setTimeout(async()=>{try{const r=await rpc('clientes_buscar',{p_token:token,p_q:q});if($('#pgCli').value.trim()!==q)return;ul._r=r;ul.hidden=!r.length;ul.innerHTML=r.map((c,i)=>`<li data-i="${i}"><span><b>${esc(c.nom)}</b><br><span class="mut">${esc([c.cuit,c.saldo>0?'debe '+fmt(c.saldo):''].filter(Boolean).join(' · '))}</span></span></li>`).join('')}catch(x){}},250)});
+$('#pgRes').addEventListener('click',e=>{const li=e.target.closest('li[data-i]');if(!li)return;const c=$('#pgRes')._r[+li.dataset.i];pgSel={id:c.id,nom:c.nom};$('#pgCli').value=c.nom;$('#pgRes').hidden=true;if(c.saldo>0&&!$('#pgMonto').value)$('#pgMonto').placeholder='Debe '+fmt(c.saldo);$('#pgMonto').focus()});
+$('#fPago').addEventListener('submit',async e=>{e.preventDefault();const b=e.target.querySelector('button');b.disabled=true;
+  try{await rpc('pago_guardar',{p_token:token,p:{clienteId:pgSel&&pgSel.nom===$('#pgCli').value?pgSel.id:'',cliente:$('#pgCli').value.trim(),monto:$('#pgMonto').value,fecha:$('#pgFecha').value,medio:$('#pgMedio').value,referencia:$('#pgRef').value.trim(),nota:$('#pgNota').value.trim()}});
+    toast('Pago guardado. Falta cargarlo en D&D.');e.target.reset();$('#pgFecha').value=hoyISO();$('#pgMonto').placeholder='';pgSel=null;$('#pgFiltro').value='Pendiente';cargarPagos()}
+  catch(x){toast(x.code==='MONTO_INVALIDO'?'Revisá el monto.':err(x))}b.disabled=false});
+$('#pgFecha').value=hoyISO();
+
+function tabCli(t){cliTab=t;document.querySelectorAll('#cliTabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));$('#cli-lista').hidden=t==='pagos';$('#cli-pagos').hidden=t!=='pagos';
+  if(t==='pagos')cargarPagos();else cargarClientes()}
+$('#cliTabs').addEventListener('click',e=>{if(e.target.dataset.t)tabCli(e.target.dataset.t)});
+
 /* ---------- vistas ---------- */
-function ver(v){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));['nuevo','historial','articulos','datos','usuarios'].forEach(x=>$('#v-'+x).hidden=x!==v);
+function ver(v){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));['nuevo','historial','articulos','clientes','datos','usuarios'].forEach(x=>$('#v-'+x).hidden=x!==v);
   if(v==='articulos')cargarArts();
+  if(v==='clientes'){tabCli(cliTab);if(cliTab!=='pagos')cargarPagos()}
   if(v==='historial')cargarHist();if(v==='datos'){renderInfo();cargarCatalogo()}if(v==='usuarios')cargarUsuarios();window.scrollTo(0,0)}
 $('#nav').addEventListener('click',e=>{if(e.target.dataset.v)ver(e.target.dataset.v)});
 
