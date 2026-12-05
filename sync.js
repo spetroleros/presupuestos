@@ -77,6 +77,53 @@ const ventas = async (get, N, msg, token, call) => {
   }
   return "<br><b style=color:#00a36f>Ventas: " + dias.length + " días actualizados.</b>";
 };
+// Comprobantes de venta: Factura A/B y notas de crédito (formal) y Factura remito (informal)
+const docs = async (get, N, msg, token, call) => {
+  const iso = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  const est = await call("docs_estado", { p_token: token });
+  const hoy = new Date(), ini = new Date(hoy);
+  if (est && est.hasta) { ini.setTime(new Date(est.hasta + "T12:00").getTime()); ini.setDate(ini.getDate() - 3); }
+  else ini.setDate(ini.getDate() - 364);
+  const desde = iso(ini), hasta = iso(hoy);
+  const MODS = [["Facturaa", "A"], ["Facturab", "B"], ["Facturaremito", "R"], ["NotaCreditoA", "NCA"], ["NotaCreditoB", "NCB"]];
+  const filas = [];
+  for (const [mo, tipo] of MODS) {
+    let pg = 1, viejas = 0, fin = false;
+    const vistos = new Set();
+    while (!fin) {
+      const lote = [pg, pg + 1, pg + 2, pg + 3, pg + 4, pg + 5];
+      const res = await Promise.all(lote.map(async (p) => {
+        const t = await get("index.php?module=" + mo + "&action=index&start=" + p);
+        const d = new DOMParser().parseFromString(t, "text/html");
+        const tot = +((d.body.textContent.replace(/\u00a0/g, " ").match(/Registros\s*\d+\s*-\s*\d+\s*de\s*(\d+)/) || [0, 0])[1]);
+        const rows = [];
+        for (const tr of d.querySelectorAll("tr")) {
+          if (!tr.querySelector('a[href*="record="]')) continue;
+          const c = [...tr.children].map((x) => x.innerText.trim());
+          if (c.length < 5 || !/^\d{4}-\d{8}$/.test(c[0])) continue;
+          const fc = c.find((x) => /^\d{2}-\d{2}-\d{4}$/.test(x)), mt = c.find((x) => /^\$\s*-?[\d.]+,\d+$/.test(x));
+          if (!fc || !mt) continue;
+          const f = fc.slice(6) + "-" + fc.slice(3, 5) + "-" + fc.slice(0, 2);
+          rows.push([tipo, c[0], f, c[1], N(mt)]);
+        }
+        return { p, rows, last: tot || 9999 };
+      }));
+      for (const r of res) {
+        if (!r.rows.length || vistos.has(r.rows[0][1])) { fin = true; continue; }
+        vistos.add(r.rows[0][1]);
+        for (const x of r.rows) if (x[2] >= desde && x[2] <= hasta) filas.push(x);
+        if (r.rows.every((x) => x[2] < desde)) viejas++; else viejas = 0;
+        if (r.p >= r.last) fin = true;
+      }
+      if (viejas >= 2 || pg > 600) fin = true;
+      pg += lote.length;
+      msg("Leyendo comprobantes (" + mo.replace("Facturaremito", "remitos").replace("Facturaa", "facturas A").replace("Facturab", "facturas B").replace("NotaCredito", "notas de crédito ") + ")... página " + (pg - 1));
+    }
+  }
+  await call("docs_cargar", { p_token: token, p: { desde, hasta, filas } });
+  const fo = filas.filter((x) => x[0] == "A" || x[0] == "B").length, inf = filas.filter((x) => x[0] == "R").length;
+  return "<br><b style=color:#00a36f>Comprobantes: " + fo + " facturas y " + inf + " remitos.</b>";
+};
 (async () => {
   if (!/dydsoft/.test(location.host)) {
     alert("Abrí D&D Soft primero");
@@ -202,6 +249,11 @@ const ventas = async (get, N, msg, token, call) => {
         sal += await ventas(get, N, (t) => (m.textContent = t), l.token, call);
       } catch (e) {
         sal += "<br><span style=color:#c62828>Las ventas no se pudieron traer: " + e.message + "</span>";
+      }
+      try {
+        sal += await docs(get, N, (t) => (m.textContent = t), l.token, call);
+      } catch (e) {
+        sal += "<br><span style=color:#c62828>Los comprobantes no se pudieron traer: " + e.message + "</span>";
       }
       await call("logout", { p_token: l.token });
       m.innerHTML =
