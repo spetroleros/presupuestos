@@ -1,5 +1,6 @@
 // Trae de D&D Soft los comprobantes nuevos (con detalle) y las ventas por artículo.
 // La llama el botón "Cargar ventas nuevas" de la app con el token del usuario (tiene que ser administrador).
+// Con modo "caja" trae solo la Caja y los Cheques (lo puede usar cualquier usuario, para cerrar la caja).
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { DOMParser } from "jsr:@b-fuze/deno-dom";
@@ -27,11 +28,12 @@ Deno.serve(async (req) => {
     if (error) throw new Error(error.message);
     return data;
   };
-  let token = "";
-  try { token = (await req.json()).token; } catch { /* */ }
+  let token = "", modo = "";
+  try { const b = await req.json(); token = b.token; modo = b.modo || ""; } catch { /* */ }
   try {
     const yo = await call("yo", { p_token: token });
-    if (!yo || yo.rol !== "admin") return res({ ok: false, error: "SOLO_ADMIN" }, 403);
+    // la caja la actualiza cualquier usuario (el empleado que la cierra); el resto, solo administradores
+    if (!yo || (modo !== "caja" && yo.rol !== "admin")) return res({ ok: false, error: "SOLO_ADMIN" }, 403);
   } catch (e) {
     return res({ ok: false, error: (e as Error).message }, 401);
   }
@@ -65,6 +67,12 @@ Deno.serve(async (req) => {
     });
     const prueba = await dd("index.php?module=Facturab&action=index");
     if (/Ingreso al Sistema/.test(prueba)) throw new Error("LOGIN_DD");
+
+    if (modo === "caja") {
+      const out = await syncCaja(dd, call, token);
+      await dd("index.php?module=Users&action=Logout").catch(() => "");
+      return res({ ok: true, ...out, segundos: Math.round((Date.now() - t0) / 1000) });
+    }
 
     // 1) comprobantes (facturas A/B, remitos, notas de crédito)
     const est = await call("docs_estado", { p_token: token });
@@ -142,8 +150,11 @@ Deno.serve(async (req) => {
       await call("ventas_cargar", { p_token: token, p: { desde: dias[0], hasta: dias[dias.length - 1], filas: fv } });
       diasV = dias.length;
     }
+    // 4) caja y cheques, si queda tiempo
+    let caja: unknown = null;
+    if (Date.now() - t0 < 95e3) caja = await syncCaja(dd, call, token).catch((e) => ({ error: (e as Error).message }));
     await dd("index.php?module=Users&action=Logout").catch(() => "");
-    const out = { ok: true, comprobantes: filas.length, detalles: det.length, faltanDetalles: Math.max(0, falta.length - det.length), diasVentas: diasV, segundos: Math.round((Date.now() - t0) / 1000) };
+    const out = { ok: true, caja, comprobantes: filas.length, detalles: det.length, faltanDetalles: Math.max(0, falta.length - det.length), diasVentas: diasV, segundos: Math.round((Date.now() - t0) / 1000) };
     await call("dd_sync_resultado", { p: out });
     return res(out);
   } catch (e) {
@@ -152,3 +163,75 @@ Deno.serve(async (req) => {
     return res({ ok: false, error: msg });
   }
 });
+
+// Caja (movimientos de los últimos días) y Cheques (todos) de D&D
+async function syncCaja(dd: (u: string) => Promise<string>, call: (f: string, a: Record<string, unknown>) => Promise<any>, token: string) {
+  const hoy = new Date(), ini = new Date(hoy);
+  const ult = await call("caja_dia", { p_token: token, p_fecha: iso(hoy) }).then((r: any) => r?.ultima).catch(() => null);
+  ini.setDate(ini.getDate() - (ult ? 7 : 35));
+  const desde = iso(ini);
+  const fdmy = (s: string) => s.slice(6) + "-" + s.slice(3, 5) + "-" + s.slice(0, 2);
+  // movimientos: la lista viene de la fecha más nueva a la más vieja
+  const movs: unknown[][] = [];
+  const cuenta = new Map<string, number>();
+  let hasta = iso(hoy);
+  let pg = 1, viejas = 0, fin = false;
+  const vistos = new Set<string>();
+  while (!fin && pg <= 120) {
+    const lote = [pg, pg + 1, pg + 2, pg + 3];
+    const rs = await Promise.all(lote.map(async (p) => {
+      const d = P(await dd("index.php?module=Caja&action=index&start=" + p));
+      const rows: string[][] = [];
+      for (const tr of d.querySelectorAll("tr")) {
+        const c = [...(tr as any).children].map(txt);
+        if (c.length < 4 || (tr as any).querySelector("table") || !/^\d{2}-\d{2}-\d{4}$/.test(c[3]) || !/^-?[\d.]+$/.test(c[1]) || !/^-?[\d.]+$/.test(c[2])) continue;
+        const id = String((tr as any).getAttribute("id") || "").replace(/^row_/, "");
+        rows.push([id, fdmy(c[3]), c[0], c[1], c[2]]);
+      }
+      return { p, rows };
+    }));
+    for (const r of rs) {
+      if (fin) break;
+      if (!r.rows.length) { fin = true; break; }
+      const k = r.rows.map((x) => x.join("|")).join("#");
+      if (vistos.has(k)) { fin = true; break; }
+      vistos.add(k);
+      for (const [id, f, con, en, sa] of r.rows) {
+        if (f < desde) continue;
+        if (f > hasta) hasta = f;
+        const base = (id || con) + "|" + f + "|" + en + "|" + sa;
+        const n = (cuenta.get(base) || 0) + 1; cuenta.set(base, n);
+        movs.push([base + (n > 1 ? "|" + n : ""), f, con, +en, +sa]);
+      }
+      if (r.rows.every((x) => x[1] < desde)) viejas++; else viejas = 0;
+      if (viejas >= 2) fin = true;
+    }
+    pg += lote.length;
+  }
+  // cheques
+  const ch: unknown[][] = [];
+  const vch = new Set<string>();
+  for (let p = 1; p <= 60; p += 4) {
+    const rs = await Promise.all([p, p + 1, p + 2, p + 3].map(async (q) => {
+      const d = P(await dd("index.php?module=Cheque&action=index&start=" + q));
+      return [...d.querySelectorAll('tr[id^="row_"]')].filter((t: any) => t.children.length >= 8 && !t.querySelector("table"));
+    }));
+    let corte = false;
+    for (const trs of rs) {
+      if (!trs.length) { corte = true; break; }
+      const k0 = (trs[0] as any).getAttribute("id");
+      if (vch.has(k0)) { corte = true; break; }
+      vch.add(k0);
+      for (const t of trs as any[]) {
+        const c = [...t.children];
+        const e = c[7]; for (const s of e.querySelectorAll("select")) s.remove();
+        const vto = txt(c[3]);
+        ch.push([t.getAttribute("id").replace(/^row_/, ""), txt(c[0]), txt(c[1]), N(txt(c[2]).replace(".", ",")),
+          /^\d{2}-\d{2}-\d{4}$/.test(vto) ? fdmy(vto) : null, txt(c[4]), txt(c[5]), txt(c[6]), txt(e)]);
+      }
+    }
+    if (corte) break;
+  }
+  const r = await call("caja_cargar", { p_token: token, p: { desde, hasta, movs, cheques: ch } });
+  return { desde, movimientos: movs.length, cheques: ch.length, ...r };
+}

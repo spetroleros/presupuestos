@@ -129,6 +129,7 @@ ol li{margin-bottom:6px}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}
 .kpi{background:var(--card);border-radius:12px;padding:12px 14px;border-left:5px solid #00a36f;text-align:left;border-top:0;border-right:0;border-bottom:0;min-height:0;font-weight:400;cursor:pointer}
 .kpi.bad{border-left-color:var(--bad)}.kpi.az{border-left-color:#213b8b}
+#v-caja .kpi .big{font-size:clamp(20px,6.2vw,30px)}
 .kpi .big{font-size:30px;color:var(--azul);display:block}.kpi.bad .big{color:var(--bad)}
 .kpi .mut{font-size:13px}
 .arts{width:100%;border-collapse:collapse}.arts th{font-size:13px;color:var(--mut);text-align:left;padding:6px;border-bottom:2px solid var(--azul);white-space:nowrap}
@@ -160,6 +161,7 @@ dialog .in{padding:18px;max-height:80vh;overflow:auto}
     <button data-v="articulos">Artículos</button>
     <button data-v="clientes">Clientes</button>
     <button data-v="entregas">Entregas</button>
+    <button data-v="caja">Caja</button>
     <button data-v="ventas" id="navVen" hidden>Ventas</button>
     <button data-v="compras" id="navCom" hidden>Compras</button>
     <button data-v="datos">Precios</button>
@@ -408,6 +410,35 @@ dialog .in{padding:18px;max-height:80vh;overflow:auto}
       <div class="box"><div class="scroll" id="provWrap"></div></div>
     </div>
     <dialog id="dlgCom"><div class="in" id="dlgComIn"></div></dialog>
+  </section>
+  <section id="v-caja" hidden>
+    <div class="row" style="margin-bottom:12px">
+      <h2 style="font-size:28px">Caja</h2>
+      <div class="seg" id="cajaTabs" style="margin-left:auto"><button data-t="dia" class="on">Del día</button><button data-t="cie">Cierres</button><button data-t="gas" id="cajaTabGas">Gastos</button><button data-t="che">Cheques</button></div>
+    </div>
+    <div class="box row" style="gap:10px"><button class="y" id="cajaSync">🔄 Traer caja de D&amp;D</button><span class="mut" id="cajaSyncMsg" style="flex:1;min-width:220px"></span></div>
+    <div id="caja-dia">
+      <div class="box row" style="gap:8px"><button id="cjPrev" aria-label="Día anterior">◀</button><input type="date" id="cjFecha" style="width:auto"><button id="cjNext" aria-label="Día siguiente">▶</button><button id="cjHoy">Hoy</button></div>
+      <div id="cjSin" class="box" hidden></div>
+      <div class="kpis" id="cjKpis"></div>
+      <div id="cjCierre"></div>
+      <div class="box"><div class="row" style="margin-bottom:6px"><b>Movimientos</b><span class="mut" style="margin-left:auto">Marcá el medio de los que no son efectivo antes de cerrar</span></div><div class="scroll" id="cjMovs"></div></div>
+    </div>
+    <div id="caja-cie" hidden><div class="box"><div class="scroll" id="cieWrap"></div></div></div>
+    <div id="caja-gas" hidden>
+      <div class="box row" style="gap:12px">
+        <div class="seg" id="gasPer"><button data-p="mes" class="on">Este mes</button><button data-p="ant">Mes anterior</button><button data-p="7">7 días</button><button data-p="30">30 días</button></div>
+        <p class="mut" id="gasEst" style="margin:0;flex:1;min-width:200px"></p>
+      </div>
+      <div class="kpis" id="gasKpis"></div>
+      <div class="box"><p class="mut" style="margin-top:0">Agrupado por concepto de la caja de D&amp;D; los cobros de facturas y remitos van juntos y los pagos, por proveedor. Si un concepto cae en la categoría equivocada, cambiala y queda guardada para siempre.</p><div class="scroll" id="gasWrap"></div></div>
+    </div>
+    <div id="caja-che" hidden>
+      <div class="kpis" id="cheKpis"></div>
+      <div class="box"><b>Cheques de terceros en cartera</b><p class="mut" style="margin:4px 0 8px">Los que en D&amp;D figuran para depositar, ordenados por fecha de cobro.</p><div class="scroll" id="cheCar"></div></div>
+      <div class="box"><b>Cheques propios a pagar</b><p class="mut" style="margin:4px 0 8px">Emitidos a proveedores que en D&amp;D siguen como "Pagar".</p><div class="scroll" id="chePro"></div></div>
+    </div>
+    <dialog id="dlgCaja"><div class="in" id="dlgCajaIn"></div></dialog>
   </section>
   <section id="v-datos" hidden>
     <h2 style="font-size:28px;margin-bottom:12px">Precios y clientes</h2>
@@ -1243,7 +1274,7 @@ async function bajarBackup(tipo){const m=$('#bakMsg');m.textContent='Preparando�
   try{const d=await rpc('backup_exportar',{p_token:token});const f=new Date().toISOString().slice(0,10),nom='Copia SPetroleros '+f;
     if(tipo==='json'){const b=new Blob([JSON.stringify(d)],{type:'application/json'});descargar(b,nom+'.json')}
     else{if(!window.XLSX){await new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';sc.onload=ok;sc.onerror=()=>no(new Error('No pude cargar el generador de Excel'));document.head.append(sc)})}
-      const wb=XLSX.utils.book_new();const NOM={presupuestos:'Presupuestos',pagos:'Pagos',entregas:'Entregas',depositos:'Ventas en deposito',compras:'Compras',proveedores:'Proveedores',articulos_extra:'Articulos (min y rubro)',clientes:'Clientes',productos:'Articulos',articulos_hist:'Historial precios',ventas_dia:'Ventas por dia',ventas_doc:'Comprobantes',config:'Config',usuarios:'Usuarios'};
+      const wb=XLSX.utils.book_new();const NOM={presupuestos:'Presupuestos',pagos:'Pagos',entregas:'Entregas',depositos:'Ventas en deposito',compras:'Compras',proveedores:'Proveedores',articulos_extra:'Articulos (min y rubro)',clientes:'Clientes',productos:'Articulos',articulos_hist:'Historial precios',ventas_dia:'Ventas por dia',ventas_doc:'Comprobantes',caja_mov:'Caja movimientos',caja_cierre:'Cierres de caja',cheques:'Cheques',config:'Config',usuarios:'Usuarios'};
       for(const[k,t]of Object.entries(NOM)){const L=(d[k]||[]).map(r=>{const o={};for(const[c,v]of Object.entries(r)){let x=v!=null&&typeof v==='object'?JSON.stringify(v):v;if(c==='firma'&&x)x='(firma: está en la copia completa)';if(typeof x==='string'&&x.length>32000)x=x.slice(0,32000)+'…';o[c]=x}return o});
         XLSX.utils.book_append_sheet(wb,L.length?XLSX.utils.json_to_sheet(L):XLSX.utils.aoa_to_sheet([['Sin datos']]),t.slice(0,31))}
       descargar(new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),nom+'.xlsx')}
@@ -1375,7 +1406,91 @@ $('#venSync').addEventListener('click',async()=>{const b=$('#venSync'),m=$('#ven
     toast(`Listo: ${r.comprobantes} comprobantes revisados`+(r.faltanDetalles?`, faltan ${r.faltanDetalles} detalles (tocá de nuevo)`:''));vuData=[];await cargarVentas();vistaVen(venVista)}
   catch(e){toast(MSJ[e.code]||e.message||'No se pudo conectar')}finally{clearInterval(tm);b.disabled=false;estadoSync()}});
 $('#fDD').addEventListener('submit',async e=>{e.preventDefault();try{await rpc('dd_conexion_set',{p_token:token,p_usuario:$('#ddUsu').value.trim(),p_clave:$('#ddCla').value});$('#ddCla').value='';toast('Conexión con D&D guardada');estadoSync()}catch(x){toast(err(x))}});
-function ver(v){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));['nuevo','historial','articulos','clientes','entregas','ventas','compras','datos','usuarios'].forEach(x=>$('#v-'+x).hidden=x!==v);
+/* ---------- caja ---------- */
+const MEDIOS=['Efectivo','Transferencia','Tarjeta / MP','Cheque'];
+const CATS=['Cobro de ventas','Otros ingresos','Pago a proveedores','Sueldos y adelantos','Gastos varios','Vehículos y combustible','Servicios e impuestos','Retiros','Depósito en banco','Arqueo'];
+const BILL=[20000,10000,2000,1000,500,200,100,50,20,10];
+let cajaTab='dia',cjF=null,cjData=null,gasPer='mes';
+Object.assign(MSJ,{CAJA_CERRADA:'Esa caja ya está cerrada. Solo el administrador puede reabrirla.',FALTA_INICIAL:'Es el primer cierre: cargá el efectivo con el que arrancó el día.',MEDIO_INVALIDO:'Medio de pago no válido.'});
+function tabCaja(t){cajaTab=t;document.querySelectorAll('#cajaTabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));['dia','cie','gas','che'].forEach(x=>$('#caja-'+x).hidden=x!==t);
+  if(t==='dia')cargarCajaDia();if(t==='cie')cargarCierres();if(t==='gas')cargarGastos();if(t==='che')cargarCheques()}
+$('#cajaTabs').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(b)tabCaja(b.dataset.t)});
+const cjMsgUlt=u=>{$('#cajaSyncMsg').textContent=u?'Última actualización desde D&D: '+new Date(u).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short'}):'Todavía no se trajo la caja de D&D.'};
+$('#cajaSync').addEventListener('click',async()=>{const b=$('#cajaSync'),m=$('#cajaSyncMsg');b.disabled=true;let s=0;m.textContent='Trayendo de D&D…';const tm=setInterval(()=>{m.textContent=`Trayendo de D&D… ${++s} s`},1000);
+  try{const r=await fetch(SB+'/functions/v1/dd-sync',{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify({token,modo:'caja'})}).then(r=>r.json());
+    if(!r.ok)throw Object.assign(new Error(r.error),{code:r.error});
+    toast(`Listo: ${r.movimientos} movimientos y ${r.cheques} cheques`);tabCaja(cajaTab)}
+  catch(e){toast(MSJ[e.code]||e.message||'No se pudo conectar');m.textContent='No se pudo traer la caja.'}finally{clearInterval(tm);b.disabled=false}});
+const cjMover=n=>{const d=new Date(cjF+'T12:00');d.setDate(d.getDate()+n);cjF=isoD(d);$('#cjFecha').value=cjF;cargarCajaDia()};
+$('#cjPrev').addEventListener('click',()=>cjMover(-1));$('#cjNext').addEventListener('click',()=>cjMover(1));
+$('#cjHoy').addEventListener('click',()=>{cjF=hoyISO();$('#cjFecha').value=cjF;cargarCajaDia()});
+$('#cjFecha').addEventListener('change',e=>{if(e.target.value){cjF=e.target.value;cargarCajaDia()}});
+async function cargarCajaDia(){if(!cjF){cjF=hoyISO();$('#cjFecha').value=cjF}
+  try{cjData=await rpc('caja_dia',{p_token:token,p_fecha:cjF})}catch(e){$('#cjMovs').innerHTML=`<div class="empty">${esc(err(e))}</div>`;return}
+  cjMsgUlt(cjData.ultima);renderCajaDia()}
+function cjCalc(){const M=cjData.movs||[];const t={};MEDIOS.forEach(m=>t[m]={e:0,s:0});M.forEach(x=>{const k=t[x.medio]||(t[x.medio]={e:0,s:0});k.e+=+x.entrada;k.s+=+x.salida});return t}
+function renderCajaDia(){const d=cjData,M=d.movs||[],c=d.cierre,t=cjCalc(),ef=t.Efectivo,ini=d.inicial,adm=yo.rol==='admin',bloq=c&&!adm;
+  const sin=(d.sinCerrar||[]).filter(f=>f!==cjF);$('#cjSin').hidden=!sin.length;
+  $('#cjSin').innerHTML=sin.length?`<b class="up">Días sin cerrar:</b> ${sin.slice(0,8).map(f=>`<button data-ir="${esc(f)}" style="min-height:36px;padding:4px 10px">${esc(fDia(f))}</button>`).join(' ')}`:'';
+  const esp=ini==null?null:ini+ef.e-ef.s;
+  $('#cjKpis').innerHTML=`<div class="kpi az"><span class="big">${ini==null?'—':fmt(ini)}</span><span class="mut">efectivo al empezar el día</span></div><div class="kpi"><span class="big">${fmt(ef.e)}</span><span class="mut">entró en efectivo</span></div><div class="kpi bad"><span class="big">${fmt(ef.s)}</span><span class="mut">salió en efectivo</span></div><div class="kpi az"><span class="big">${esp==null?'—':fmt(esp)}</span><span class="mut">efectivo que tiene que haber</span></div>`
+   +MEDIOS.slice(1).filter(m=>t[m].e||t[m].s).map(m=>`<div class="kpi"><span class="big">${fmtS(t[m].e-t[m].s)}</span><span class="mut">${esc(m)}${t[m].s?' (neto)':''}</span></div>`).join('');
+  if(c){const dif=+c.diferencia,col=c.estado==='Controlada'?'#00a36f':Math.abs(dif)>=1?'var(--bad)':'#213b8b';
+    $('#cjCierre').innerHTML=`<div class="box" style="border-left:6px solid ${col}"><div class="row"><b style="font-size:18px">Caja ${esc(c.estado.toLowerCase())}</b><span class="tag ${Math.abs(dif)>=1?'bad':''}">${Math.abs(dif)<1?'Sin diferencia':(dif>0?'Sobran ':'Faltan ')+fmt(Math.abs(dif))}</span></div>
+      <p class="mut" style="margin:6px 0">Cerró ${esc(c.cerro_nombre||'')} el ${esc(new Date(c.cerrado).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short'}))}. Esperado ${fmt(c.esperado)} · contado ${fmt(c.contado)}.${c.nota?' Nota: '+esc(c.nota):''}${c.controlado?`<br>Controló ${esc(c.controlo_nombre||'')}${c.control_nota?': '+esc(c.control_nota):''}.`:''}</p>
+      ${Math.abs(c.esperado-(esp??c.esperado))>=1?`<p class="up" style="margin:4px 0">Ojo: desde el cierre cambiaron movimientos en D&amp;D. Hoy daría ${fmt(esp)} esperado.</p>`:''}
+      ${adm?`<div class="row">${c.estado!=='Controlada'?'<button class="y" id="cjCtrl">✔ Marcar controlada</button>':''}<button id="cjReabrir">Reabrir</button></div>`:''}</div>`}
+  else $('#cjCierre').innerHTML=`<div class="box row"><p style="margin:0;flex:1;min-width:220px">${M.length?'Al terminar el día, contá el efectivo y cerrá la caja.':'No hay movimientos de este día. Tocá <b>Traer caja de D&amp;D</b> si faltan.'}</p><button class="pri" id="cjCerrar">Cerrar caja del ${esc(fDia(cjF))}</button></div>`;
+  const fila=x=>`<tr><td class="nm">${esc(x.concepto)}<div class="mut">${esc(x.cat)}</div></td><td class="n"><b class="${+x.salida?'up':''}">${+x.salida?'-'+fmt(x.salida):fmt(x.entrada)}</b></td><td style="width:170px"><select data-med="${esc(x.rec)}" ${bloq?'disabled':''} aria-label="Medio de pago">${MEDIOS.map(m=>`<option ${m===x.medio?'selected':''}>${m}</option>`).join('')}</select></td></tr>`;
+  const E=M.filter(x=>+x.entrada),S=M.filter(x=>+x.salida);
+  $('#cjMovs').innerHTML=M.length?`<table class="arts"><tbody>${E.length?`<tr><td colspan="3"><b>Entradas (${E.length})</b></td></tr>`+E.map(fila).join(''):''}${S.length?`<tr><td colspan="3"><b>Salidas (${S.length})</b></td></tr>`+S.map(fila).join(''):''}</tbody></table>`:'<div class="empty">Sin movimientos.</div>'}
+$('#cjSin').addEventListener('click',e=>{const b=e.target.closest('[data-ir]');if(b){cjF=b.dataset.ir;$('#cjFecha').value=cjF;cargarCajaDia()}});
+$('#cjMovs').addEventListener('change',async e=>{const s=e.target.closest('[data-med]');if(!s)return;
+  try{await rpc('caja_medio',{p_token:token,p_rec:s.dataset.med,p_medio:s.value});const x=cjData.movs.find(m=>m.rec===s.dataset.med);if(x)x.medio=s.value;renderCajaDia()}catch(x){toast(err(x));cargarCajaDia()}});
+$('#cjCierre').addEventListener('click',async e=>{
+  if(e.target.id==='cjCerrar')abrirCierre();
+  if(e.target.id==='cjCtrl'){const n=prompt('Nota del control (opcional):','');if(n===null)return;try{await rpc('caja_controlar',{p_token:token,p_fecha:cjF,p_nota:n});toast('Caja controlada');cargarCajaDia()}catch(x){toast(err(x))}}
+  if(e.target.id==='cjReabrir'){if(!confirm('¿Reabrir la caja del '+fDia(cjF)+'? Se borra el cierre y hay que volver a contarla.'))return;try{await rpc('caja_reabrir',{p_token:token,p_fecha:cjF});toast('Caja reabierta');cargarCajaDia()}catch(x){toast(err(x))}}});
+function abrirCierre(){const d=cjData,t=cjCalc(),ef=t.Efectivo,ini=d.inicial;
+  $('#dlgCajaIn').innerHTML=`<h2 style="font-size:24px">Cerrar caja del ${esc(fDia(cjF))}</h2>
+   <p class="mut">Contá el efectivo y anotá cuántos billetes hay de cada uno. Si algún cobro o pago no fue en efectivo, cancelá y marcá su medio primero.</p>
+   ${ini==null?`<div class="box"><label for="ciIni">Efectivo con el que arrancó el día</label><input id="ciIni" type="number" inputmode="decimal" min="0" step="0.01"><p class="mut" style="margin-bottom:0">Solo se pide en el primer cierre. Después se toma lo contado el día anterior.</p></div>`:''}
+   <div class="box" style="position:sticky;top:-18px;z-index:2;box-shadow:0 2px 8px rgba(0,0,0,.15)"><div class="row"><span>Contado</span><b class="big" id="ciTot" style="margin-left:auto;font-size:26px">$0</b></div><div class="row"><span>Tiene que haber</span><b id="ciEsp" style="margin-left:auto"></b></div><div class="row"><span>Diferencia</span><b id="ciDif" style="margin-left:auto"></b></div></div>
+   <div class="f2" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr))">${BILL.map(b=>`<div><label for="ci${b}">$${b.toLocaleString('es-AR')}</label><input id="ci${b}" data-b="${b}" type="number" inputmode="numeric" min="0" step="1" placeholder="0"></div>`).join('')}<div><label for="ciMon">Monedas y otros ($)</label><input id="ciMon" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0"></div></div>
+   <label for="ciNota">Nota ${'<span class="mut">(obligatoria si hay diferencia)</span>'}</label><textarea id="ciNota" rows="2"></textarea>
+   <div class="row" style="margin-top:12px"><button class="pri" id="ciOk">Cerrar caja</button><button id="ciNo">Cancelar</button></div>`;
+  const calc=()=>{let s=+($('#ciMon').value||0);BILL.forEach(b=>s+=b*(+$('#ci'+b).value||0));const i=ini??(+($('#ciIni')?.value)||0);const esp=i+ef.e-ef.s,dif=s-esp;
+    $('#ciTot').textContent=fmt(s);$('#ciEsp').textContent=fmt(esp);$('#ciDif').innerHTML=Math.abs(dif)<1?'<span class="dn">Sin diferencia</span>':`<span class="up">${dif>0?'Sobran':'Faltan'} ${fmt(Math.abs(dif))}</span>`;return{s,dif}};
+  $('#dlgCajaIn').oninput=calc;calc();
+  $('#ciNo').onclick=()=>$('#dlgCaja').close();
+  $('#ciOk').onclick=async()=>{const{s,dif}=calc();if(ini==null&&$('#ciIni').value==='')return toast('Cargá el efectivo con el que arrancó el día.');
+    if(Math.abs(dif)>=1&&!$('#ciNota').value.trim())return toast('Hay diferencia: escribí una nota explicando.');
+    const conteo={};BILL.forEach(b=>{const v=+$('#ci'+b).value||0;if(v)conteo[b]=v});if(+$('#ciMon').value)conteo.monedas=+$('#ciMon').value;
+    $('#ciOk').disabled=true;try{await rpc('caja_cerrar',{p_token:token,p:{fecha:cjF,contado:s,conteo,nota:$('#ciNota').value.trim(),inicial:ini==null?$('#ciIni').value:''}});$('#dlgCaja').close();toast('Caja cerrada');cargarCajaDia()}catch(x){toast(err(x));$('#ciOk').disabled=false}};
+  $('#dlgCaja').showModal()}
+async function cargarCierres(){let L;try{L=await rpc('caja_cierres',{p_token:token})}catch(e){$('#cieWrap').innerHTML=`<div class="empty">${esc(err(e))}</div>`;return}
+  $('#cieWrap').innerHTML=L.length?`<table class="arts"><thead><tr><th>Día</th><th>Cerró</th><th class="n">Esperado</th><th class="n">Contado</th><th class="n">Diferencia</th><th>Estado</th></tr></thead><tbody>${L.map(c=>{const d=+c.diferencia;return`<tr data-ir="${esc(c.fecha)}" style="cursor:pointer"><td><b>${esc(fDia(c.fecha))}</b></td><td>${esc(c.cerro_nombre||'')}</td><td class="n">${fmt(c.esperado)}</td><td class="n">${fmt(c.contado)}</td><td class="n"><b class="${Math.abs(d)>=1?'up':'dn'}">${Math.abs(d)<1?'—':(d>0?'+':'-')+fmt(Math.abs(d))}</b></td><td><span class="tag ${c.estado==='Controlada'?'y':Math.abs(d)>=1?'bad':''}">${esc(c.estado)}</span></td></tr>`}).join('')}</tbody></table>`:'<div class="empty">Todavía no se cerró ninguna caja.</div>'}
+$('#cieWrap').addEventListener('click',e=>{const r=e.target.closest('[data-ir]');if(r){cjF=r.dataset.ir;$('#cjFecha').value=cjF;tabCaja('dia')}});
+function gasRango(){const h=new Date(),d=new Date();if(gasPer==='mes')d.setDate(1);else if(gasPer==='ant'){d.setDate(1);d.setMonth(d.getMonth()-1);h.setDate(0)}else d.setDate(d.getDate()-(+gasPer)+1);return[isoD(d),isoD(h)]}
+$('#gasPer').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;gasPer=b.dataset.p;document.querySelectorAll('#gasPer button').forEach(x=>x.classList.toggle('on',x===b));cargarGastos()});
+async function cargarGastos(){const[d,h]=gasRango();let r;try{r=await rpc('caja_resumen',{p_token:token,p_desde:d,p_hasta:h})}catch(e){$('#gasWrap').innerHTML=`<div class="empty">${esc(err(e))}</div>`;return}
+  $('#gasEst').textContent=`Del ${fDia(d)} al ${fDia(h)}`;const C=r.conceptos||[];
+  const porCat={};C.forEach(x=>{const k=porCat[x.cat]||(porCat[x.cat]={e:0,s:0});k.e+=+x.entrada;k.s+=+x.salida});
+  const tE=C.reduce((a,x)=>a+ +x.entrada,0),tS=C.reduce((a,x)=>a+ +x.salida,0);
+  $('#gasKpis').innerHTML=`<div class="kpi"><span class="big">${fmt(tE)}</span><span class="mut">entró a caja</span></div><div class="kpi bad"><span class="big">${fmt(tS)}</span><span class="mut">salió de caja</span></div>`+Object.entries(porCat).filter(([k,v])=>v.s>0).sort((a,b)=>b[1].s-a[1].s).map(([k,v])=>`<div class="kpi bad"><span class="big">${fmt(v.s)}</span><span class="mut">${esc(k)}</span></div>`).join('');
+  $('#gasWrap').innerHTML=C.length?`<table class="arts"><thead><tr><th>Concepto</th><th>Categoría</th><th class="n">Veces</th><th class="n">Entró</th><th class="n">Salió</th></tr></thead><tbody>${C.map(x=>`<tr><td class="nm"><b>${esc(x.concepto)}</b></td><td><select data-cat="${esc(x.concepto)}" aria-label="Categoría">${[...new Set([...CATS,x.cat])].map(k=>`<option ${k===x.cat?'selected':''}>${esc(k)}</option>`).join('')}</select></td><td class="n">${x.n}</td><td class="n">${+x.entrada?fmt(x.entrada):''}</td><td class="n">${+x.salida?`<b class="up">${fmt(x.salida)}</b>`:''}</td></tr>`).join('')}</tbody></table>`:`<div class="empty">${r.hay?'Sin movimientos en el período.':'Todavía no se trajo la caja de D&amp;D. Tocá <b>Traer caja de D&amp;D</b>.'}</div>`}
+$('#gasWrap').addEventListener('change',async e=>{const s=e.target.closest('[data-cat]');if(!s)return;try{await rpc('caja_cat_set',{p_token:token,p_concepto:s.dataset.cat,p_cat:s.value});toast('Categoría guardada');cargarGastos()}catch(x){toast(err(x))}});
+async function cargarCheques(){let r;try{r=await rpc('cheques_listar',{p_token:token})}catch(e){$('#cheCar').innerHTML=`<div class="empty">${esc(err(e))}</div>`;return}
+  cjMsgUlt(r.ultima);const H=hoyISO(),en7=isoD(new Date(Date.now()+7*864e5));const L=r.cheques||[];
+  const car=L.filter(c=>c.tipo==='Tercero'),pro=L.filter(c=>c.tipo==='Propio');
+  const tag=c=>!c.vto?'':c.vto<H?'<span class="tag bad">Vencido</span>':c.vto===H?'<span class="tag bad">Hoy</span>':c.vto<=en7?'<span class="tag y">Esta semana</span>':'';
+  const tot=a=>a.reduce((s,c)=>s+ +c.importe,0),pron=a=>a.filter(c=>c.vto&&c.vto<=en7);
+  $('#cheKpis').innerHTML=`<div class="kpi"><span class="big">${fmt(tot(car))}</span><span class="mut">${car.length} cheques en cartera</span></div><div class="kpi az"><span class="big">${fmt(tot(pron(car)))}</span><span class="mut">para depositar en 7 días o vencidos</span></div><div class="kpi bad"><span class="big">${fmt(tot(pro))}</span><span class="mut">${pro.length} cheques propios a pagar</span></div><div class="kpi bad"><span class="big">${fmt(tot(pron(pro)))}</span><span class="mut">propios que vencen en 7 días o vencidos</span></div>`;
+  const tab=(a,q)=>a.length?`<table class="arts"><thead><tr><th>Cobro</th><th>${q}</th><th>Banco y número</th><th class="n">Importe</th></tr></thead><tbody>${a.map(c=>`<tr><td><b>${esc(fDia(c.vto))}</b> ${tag(c)}</td><td class="nm">${esc(q==='Cliente'?c.ingreso:c.egreso)}</td><td>${esc(c.banco)} <span class="mut">N° ${esc(c.codigo)}</span></td><td class="n"><b>${fmt(c.importe)}</b></td></tr>`).join('')}</tbody></table>`:'<div class="empty">No hay.</div>';
+  $('#cheCar').innerHTML=r.ultima||L.length?tab(car,'Cliente'):'<div class="empty">Tocá <b>Traer caja de D&amp;D</b> para cargar los cheques.</div>';$('#chePro').innerHTML=tab(pro,'Proveedor')}
+
+function ver(v){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));['nuevo','historial','articulos','clientes','entregas','caja','ventas','compras','datos','usuarios'].forEach(x=>$('#v-'+x).hidden=x!==v);
+  if(v==='caja'){$('#cajaTabGas').hidden=yo.rol!=='admin';if(cajaTab==='gas'&&yo.rol!=='admin')cajaTab='dia';tabCaja(cajaTab)}
   if(v==='ventas'){cargarVentas();vistaVen(venVista);estadoSync()}if(v==='compras')cargarCompras();
   if(v==='articulos')cargarArts();
   if(v==='entregas'){tabEnt(entTab);cargarEnts()}
