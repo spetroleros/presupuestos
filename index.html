@@ -526,7 +526,7 @@ dialog .in{padding:18px;max-height:80vh;overflow:auto}
 
   <section id="v-usuarios" hidden>
     <h2 style="font-size:28px;margin-bottom:12px">Usuarios</h2>
-    <div class="box"><div class="scroll"><table class="ulist"><thead><tr><th>Nombre</th><th>Usuario</th><th>Rol</th><th>Estado</th><th></th></tr></thead><tbody id="uBody"></tbody></table></div></div>
+    <div class="box"><div class="scroll"><table class="ulist"><thead><tr><th>Nombre</th><th>Usuario</th><th>Rol</th><th>Compras</th><th>Estado</th><th></th></tr></thead><tbody id="uBody"></tbody></table></div></div>
     <div class="box">
       <h2 style="font-size:20px;margin-bottom:10px">Agregar empleado</h2>
       <form id="fUsu" class="f2">
@@ -536,7 +536,7 @@ dialog .in{padding:18px;max-height:80vh;overflow:auto}
         <div><label for="uRol">Rol</label><select id="uRol"><option value="vendedor">Vendedor</option><option value="admin">Administrador</option></select></div>
         <div style="align-self:end"><button class="y" style="width:100%">Agregar</button></div>
       </form>
-      <p class="mut">El vendedor arma, guarda y envía presupuestos. El administrador además actualiza precios y maneja usuarios.</p>
+      <p class="mut">El vendedor arma, guarda y envía presupuestos. El administrador además actualiza precios y maneja usuarios. Con <b>Compras</b> tildado, un vendedor también ve la solapa Compras (pedidos y proveedores).</p>
     </div>
     <div class="box">
       <h2 style="font-size:20px;margin-bottom:10px">Cambiar mi clave</h2>
@@ -591,7 +591,7 @@ $('#btnSalir').addEventListener('click',()=>salir(false));
 async function entrar(){
   yo=await rpc('yo',{p_token:token});
   $('#v-login').hidden=true;$('#app').hidden=false;$('#nav').hidden=false;$('#who').hidden=false;
-  $('#whoName').textContent=yo.nombre;$('#navUsu').hidden=yo.rol!=='admin';$('#navVen').hidden=yo.rol!=='admin';$('#navCom').hidden=yo.rol!=='admin';$('#syncBox').hidden=yo.rol!=='admin';$('#corBox').hidden=yo.rol!=='admin';$('#bakBox').hidden=yo.rol!=='admin';$('#ddBox').hidden=yo.rol!=='admin';if(yo.rol==='admin')estadoSync();cargarCorralon();
+  $('#whoName').textContent=yo.nombre;$('#navUsu').hidden=yo.rol!=='admin';$('#navVen').hidden=yo.rol!=='admin';$('#navCom').hidden=!yo.compras;$('#syncBox').hidden=yo.rol!=='admin';$('#corBox').hidden=yo.rol!=='admin';$('#bakBox').hidden=yo.rol!=='admin';$('#ddBox').hidden=yo.rol!=='admin';if(yo.rol==='admin')estadoSync();cargarCorralon();
   await cargarCatalogo();ver('inicio');
 }
 
@@ -711,7 +711,8 @@ $('#histWrap').addEventListener('change',async e=>{const id=e.target.dataset.est
 
 /* ---------- usuarios ---------- */
 async function cargarUsuarios(){try{const u=await rpc('usuarios_listar',{p_token:token});
-  $('#uBody').innerHTML=u.map(x=>`<tr><td><b>${esc(x.nombre)}</b></td><td>${esc(x.usuario)}</td><td>${x.rol==='admin'?'Administrador':'Vendedor'}</td><td>${x.activo?'<span class="tag">Activo</span>':'<span class="tag bad">Inactivo</span>'}</td><td><div class="row"><button data-clave="${esc(x.id)}" data-n="${esc(x.nombre)}">Nueva clave</button>${x.usuario===yo.usuario?'':`<button data-act="${esc(x.id)}" data-v="${x.activo?'0':'1'}">${x.activo?'Desactivar':'Activar'}</button>`}</div></td></tr>`).join('')}catch(e){toast(err(e))}}
+  $('#uBody').innerHTML=u.map(x=>`<tr><td><b>${esc(x.nombre)}</b></td><td>${esc(x.usuario)}</td><td>${x.rol==='admin'?'Administrador':'Vendedor'}</td><td>${x.rol==='admin'?'<span class="mut">Sí</span>':`<label class="row" style="font-weight:400;margin:0"><input type="checkbox" data-com="${esc(x.id)}"${x.compras?' checked':''} style="width:22px;min-height:22px"> Acceso</label>`}</td><td>${x.activo?'<span class="tag">Activo</span>':'<span class="tag bad">Inactivo</span>'}</td><td><div class="row"><button data-clave="${esc(x.id)}" data-n="${esc(x.nombre)}">Nueva clave</button>${x.usuario===yo.usuario?'':`<button data-act="${esc(x.id)}" data-v="${x.activo?'0':'1'}">${x.activo?'Desactivar':'Activar'}</button>`}</div></td></tr>`).join('')}catch(e){toast(err(e))}}
+$('#uBody').addEventListener('change',async e=>{const c=e.target.dataset.com;if(!c)return;try{await rpc('usuario_compras',{p_token:token,p_id:c,p_compras:e.target.checked});toast(e.target.checked?'Ahora puede entrar a Compras':'Ya no ve Compras')}catch(x){e.target.checked=!e.target.checked;toast(err(x))}});
 $('#uBody').addEventListener('click',async e=>{const c=e.target.dataset.clave,a=e.target.dataset.act;
   if(c){const fila=e.target.closest('td');if(fila.querySelector('form'))return;const f=document.createElement('form');f.className='row';f.style.marginTop='8px';f.innerHTML='<input type="text" minlength="6" required placeholder="Clave nueva" style="max-width:180px"><button class="pri">Guardar</button>';fila.append(f);f.querySelector('input').focus();
     f.addEventListener('submit',async ev=>{ev.preventDefault();try{await rpc('usuario_clave',{p_token:token,p_id:c,p_clave:f.querySelector('input').value});toast('Clave cambiada para '+e.target.dataset.n);f.remove()}catch(x){toast(err(x))}})}
@@ -784,7 +785,7 @@ function filtrarLista(){const q=norm($('#aBus').value),pv=$('#aProv').value,rb=$
   return arts.filter(a=>(!q||q.split(' ').every(t=>a._n.includes(t)))&&(!pvOn||(a.prov||'')===pv)&&(!rb||a.rub===rb)&&
     (!es||(es==='sin'&&a.stock<=0)||(es==='bajo'&&bajo(a))||(es==='nomin'&&a.min==null)||(es==='mov'&&a.sal30>0)||(es==='aum'&&a.ultF)))}
 function renderArts(){renderKpis();if(artTab==='lista')renderLista();else if(artTab==='reponer')renderReponer();else renderAum()}
-function renderLista(){const L=filtrarLista(),adm=esAdmin();
+function renderLista(){const L=filtrarLista(),adm=esAdmin()||!!(yo&&yo.compras);
   $('#artBulk').hidden=!adm||!L.length;$('#bulkN').textContent=`A los ${L.length} que se ven:`;
   if(!L.length){$('#artTabla').innerHTML='<div class="empty">No hay artículos con ese filtro.</div>';return}
   const rubOpts=listaRubros();
@@ -1544,7 +1545,7 @@ function renderInicio(){const r=ini,adm=yo.rol==='admin',E=r.entregas,P=r.presup
   k.push(`<button class="kpi" data-ir="historial"><span class="mut">Presupuestos hoy</span><span class="big">${P.hoy}</span><span class="mut">${fmt(P.hoyTotal)} · ${P.pend} sin pasar a D&amp;D (30 días)</span></button>`);
   k.push(`<button class="kpi bad" data-ir="clientes" data-t="deudores"><span class="mut">Deuda de clientes</span><span class="big">${fmtM(D.total)}</span><span class="mut">${D.n} clientes con saldo</span></button>`);
   k.push(`<button class="kpi${C.nPagar?' bad':''}" data-ir="caja" data-t="che"><span class="mut">Cheques próximos 7 días</span><span class="big">${fmtM(C.pagar)}</span><span class="mut">${C.nPagar} propios a pagar · ${fmt(C.cobrar)} a depositar (${C.nCobrar})</span></button>`);
-  k.push(`<button class="kpi${S.n?' bad':''}" data-ir="${adm?'compras':'articulos'}"><span class="mut">Sin stock que se vende</span><span class="big">${S.n}</span><span class="mut">artículos vendidos en 60 días con stock 0</span></button>`);
+  k.push(`<button class="kpi${S.n?' bad':''}" data-ir="${yo.compras?'compras':'articulos'}"><span class="mut">Sin stock que se vende</span><span class="big">${S.n}</span><span class="mut">artículos vendidos en 60 días con stock 0</span></button>`);
   $('#iniKpis').innerHTML=k.join('');
   // alertas
   const a=[];
@@ -1559,7 +1560,7 @@ function renderInicio(){const r=ini,adm=yo.rol==='admin',E=r.entregas,P=r.presup
   const entL=`<div class="box"><h3>Próximas entregas <a data-ir="entregas">Ver todas</a></h3>${E.lista.length?`<ul class="ilist">${E.lista.map(e=>`<li data-ir="entregas"><span class="v">${e.fecha?esc(fDia(e.fecha)):'Sin fecha'}</span><span class="nm">${esc(e.cliente)}<span class="mut"> · ${esc(e.direccion||'')}${e.turno?' · '+esc(e.turno):''}</span></span><span class="tag${e.fecha&&e.fecha<r.hoy?' bad':''}">${esc(e.estado)}</span></li>`).join('')}</ul>`:'<div class="mut">No hay entregas pendientes.</div>'}</div>`;
   const preL=`<div class="box"><h3>Últimos presupuestos <a data-ir="historial">Historial</a></h3>${P.ultimos.length?`<ul class="ilist">${P.ultimos.map(p=>`<li data-ir="historial"><span class="nm">${esc(p.cliente||'Sin cliente')}<span class="mut"> · ${esc(fDia(p.fecha))}${p.autor?' · '+esc(p.autor):''}</span></span><span class="tag${p.estado==='En D&D'?' y':''}">${esc(p.estado)}</span><span class="v">${fmt(p.total)}</span></li>`).join('')}</ul>`:'<div class="mut">Todavía no hay presupuestos.</div>'}</div>`;
   const deuL=`<div class="box"><h3>Mayores deudores <a data-ir="clientes" data-t="deudores">Ver todos</a></h3>${D.top.length?`<ul class="ilist">${D.top.map(c=>`<li data-cli="${esc(c.id)}"><span class="nm">${esc(c.nom)}${c.desde?`<span class="mut"> · desde ${esc(fDia(c.desde))}</span>`:''}</span><span class="v down">${fmt(c.saldo)}</span></li>`).join('')}</ul>`:'<div class="mut">Nadie debe. 🎉</div>'}</div>`;
-  const stL=`<div class="box"><h3>Sin stock (se venden) <a data-ir="${adm?'compras':'articulos'}">${adm?'Ir a Compras':'Ver artículos'}</a></h3>${S.lista.length?`<ul class="ilist">${S.lista.map(x=>`<li data-ir="${adm?'compras':'articulos'}"><span class="nm">${esc(x.nom)}</span><span class="mut">${esc(fmtN(+x.vend))} vend. en 60 d</span></li>`).join('')}</ul>`:'<div class="mut">Nada en cero.</div>'}</div>`;
+  const stL=`<div class="box"><h3>Sin stock (se venden) <a data-ir="${yo.compras?'compras':'articulos'}">${yo.compras?'Ir a Compras':'Ver artículos'}</a></h3>${S.lista.length?`<ul class="ilist">${S.lista.map(x=>`<li data-ir="${yo.compras?'compras':'articulos'}"><span class="nm">${esc(x.nom)}</span><span class="mut">${esc(fmtN(+x.vend))} vend. en 60 d</span></li>`).join('')}</ul>`:'<div class="mut">Nada en cero.</div>'}</div>`;
   let izq='';
   if(adm&&V){izq+=`<div class="box"><h3>Ventas últimos 30 días <a data-ir="ventas">Ver ventas</a></h3><div class="igraf">${graf30(V.dias)}</div><div class="ley"><span><i style="background:#213b8b"></i>Facturado (A/B)</span><span><i style="background:#00a36f"></i>Remitos</span><span style="margin-left:auto">Datos de D&amp;D hasta ${esc(fDia(V.ultima))}</span></div></div>`;
     if(V.top.length)izq+=`<div class="box"><h3>Más vendidos del mes</h3><ul class="ilist">${V.top.map((x,i)=>`<li data-ir="ventas"><span class="mut">${i+1}</span><span class="nm">${esc(x.nom)}<span class="mut"> · ${esc(fmtN(+x.cant))} u.</span></span><span class="v">${fmt(x.total)}</span></li>`).join('')}</ul></div>`}
