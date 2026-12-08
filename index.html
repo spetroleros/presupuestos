@@ -632,7 +632,8 @@ const guardarBorrador=()=>ls.set('sp_borrador',JSON.stringify(ped));
 function agregar(p,cant=1,pedido=''){const ex=ped.lineas.find(l=>l.id===p.id);
   if(ex&&pedido&&ex.pedido===pedido)ex.cant=cant;else if(ex)ex.cant+=cant;else ped.lineas.push({id:p.id,cod:p.cod,nom:p.nom,cant,precio:+p.precio,pedido});render()}
 function textoWa(){const L=ped.lineas.filter(l=>l.cant>0);if(!L.length)return'';const t=L.reduce((a,l)=>a+l.cant*l.precio,0);
-  return['Hola! Te paso el presupuesto 👇','',...L.map(l=>`▪️ ${l.cant} ${l.nom} x ${fmt(l.precio)} = ${fmt(l.cant*l.precio)}`),'',`💰 TOTAL: ${fmt(t)}`,'','Precios sujetos a stock. Cualquier consulta, a disposición!','SPetroleros – Barda del Medio'].join('\n')}
+  const yoN=((yo&&yo.nombre)||'').trim().split(' ')[0];
+  return[yoN?`Hola! Soy ${yoN}, te paso el presupuesto 👇`:'Hola! Te paso el presupuesto 👇','',...L.map(l=>`▪️ ${l.cant} ${l.nom} x ${fmt(l.precio)} = ${fmt(l.cant*l.precio)}`),'',`💰 TOTAL: ${fmt(t)}`,'','Precios sujetos a stock. Cualquier consulta, a disposición!','SPetroleros – Barda del Medio'].join('\n')}
 function telWa(t){let d=String(t||'').replace(/\D/g,'');if(!d)return'';d=d.replace(/^0+/,'');if(d.startsWith('54')){d=d.slice(2);d=d.replace(/^9/,'')}d=d.replace(/^(\d{2,4})15(\d{6,8})$/,'$1$2');return d.length>=10?'549'+d:''}
 function render(){
   const w=$('#lineasWrap');
