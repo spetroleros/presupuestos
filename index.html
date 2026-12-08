@@ -90,6 +90,25 @@ ol li{margin-bottom:6px}
 #venVista{margin-left:12px}@media(max-width:700px){#venVista{margin-left:0;width:100%}#venVista button{flex:1}}
 @media(max-width:700px){.vlin td:nth-child(2){width:34px}.vlin td:nth-child(3){width:92px}.arts .vlin tr{display:table-row!important;padding:0}.arts .vlin td{display:table-cell;padding:3px 4px!important;border-bottom:1px dashed var(--line)!important}.arts td[colspan]{grid-column:1/-1}}
 .pbar{height:6px;border-radius:3px;background:#00a36f;margin-top:4px}
+/* ---------- inicio (dashboard) ---------- */
+.ini-top{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;margin-bottom:14px}
+.ini-top h2{font-size:clamp(26px,4vw,34px);color:var(--azul)}
+.ini-top .acc{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.ini-grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:900px){.ini-grid{grid-template-columns:minmax(0,1fr)}}
+.ini-grid .box h3{margin:0 0 10px;font-size:17px;display:flex;align-items:baseline;gap:8px}
+.ini-grid .box h3 a{margin-left:auto;font-size:13px;font-weight:600;color:var(--azul);cursor:pointer;text-decoration:underline}
+#v-inicio .kpis{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}#v-inicio .kpi{display:flex;flex-direction:column;justify-content:flex-start;gap:2px}
+#v-inicio .kpi .big{font-size:clamp(24px,3vw,32px);white-space:nowrap}
+#v-inicio .kpi small{display:block;font-size:12px;font-weight:600;margin-top:2px}
+.up{color:light-dark(#007a53,#4fd6a4)}.down{color:var(--bad)}
+.ilist{list-style:none;margin:0;padding:0}
+.ilist li{display:flex;gap:10px;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.ilist li:last-child{border-bottom:0}.ilist li .nm{flex:1;overflow-wrap:anywhere}.ilist li .v{font-weight:700;white-space:nowrap}
+.alerta{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:10px;background:var(--bg);border-left:5px solid #00a36f;margin-bottom:8px;cursor:pointer}
+.alerta.bad{border-left-color:var(--bad)}.alerta.az{border-left-color:#213b8b}
+.igraf svg{display:block;width:100%;height:auto}.igraf .fo{fill:#213b8b}.igraf .in{fill:#00a36f}.igraf text{fill:var(--mut);font:11px Archivo,sans-serif}
+.igraf g:hover rect{opacity:.75}.ley{display:flex;gap:14px;font-size:13px;color:var(--mut);margin-top:6px}.ley i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 </style>
 <style>
 .login{max-width:420px;margin:8vh auto;padding:0 16px}
@@ -156,7 +175,8 @@ dialog .in{padding:18px;max-height:80vh;overflow:auto}
 <header>
   <h1><svg class="logo" width="34" height="30" viewBox="0 0 34 30" aria-hidden="true"><rect x="0" y="2" width="34" height="7" rx="3.5" fill="#00a36f"/><rect x="4" y="12" width="27" height="7" rx="3.5" fill="#00a36f"/><rect x="7" y="22" width="21" height="7" rx="3.5" fill="#00a36f"/></svg><b>SPetroleros</b> <span>Presupuestos</span></h1>
   <nav id="nav" hidden>
-    <button data-v="nuevo" class="on">Nuevo</button>
+    <button data-v="inicio" class="on">Inicio</button>
+    <button data-v="nuevo">Nuevo</button>
     <button data-v="historial">Historial</button>
     <button data-v="articulos">Artículos</button>
     <button data-v="clientes">Clientes</button>
@@ -187,7 +207,19 @@ dialog .in{padding:18px;max-height:80vh;overflow:auto}
 <main id="app" hidden>
   <div id="aviso" class="box mut" hidden></div>
 
-  <section id="v-nuevo">
+  <section id="v-inicio">
+    <div class="ini-top">
+      <div><div class="mut" id="iniFecha"></div><h2 id="iniHola">Hola</h2></div>
+      <div class="acc"><button class="y" id="iniNuevo">＋ Nuevo presupuesto</button><button data-ir="entregas">🚚 Entregas</button><button data-ir="articulos">🔎 Buscar artículo</button></div>
+    </div>
+    <div class="kpis" id="iniKpis"><div class="empty" style="grid-column:1/-1">Cargando…</div></div>
+    <div class="ini-grid">
+      <div id="iniIzq"></div>
+      <div id="iniDer"></div>
+    </div>
+  </section>
+
+  <section id="v-nuevo" hidden>
     <div class="grid">
       <div>
         <div class="box">
@@ -560,7 +592,7 @@ async function entrar(){
   yo=await rpc('yo',{p_token:token});
   $('#v-login').hidden=true;$('#app').hidden=false;$('#nav').hidden=false;$('#who').hidden=false;
   $('#whoName').textContent=yo.nombre;$('#navUsu').hidden=yo.rol!=='admin';$('#navVen').hidden=yo.rol!=='admin';$('#navCom').hidden=yo.rol!=='admin';$('#syncBox').hidden=yo.rol!=='admin';$('#corBox').hidden=yo.rol!=='admin';$('#bakBox').hidden=yo.rol!=='admin';$('#ddBox').hidden=yo.rol!=='admin';if(yo.rol==='admin')estadoSync();cargarCorralon();
-  await cargarCatalogo();ver('nuevo');
+  await cargarCatalogo();ver('inicio');
 }
 
 /* ---------- catálogo ---------- */
@@ -1489,13 +1521,62 @@ async function cargarCheques(){let r;try{r=await rpc('cheques_listar',{p_token:t
   const tab=(a,q)=>a.length?`<table class="arts"><thead><tr><th>Cobro</th><th>${q}</th><th>Banco y número</th><th class="n">Importe</th></tr></thead><tbody>${a.map(c=>`<tr><td><b>${esc(fDia(c.vto))}</b> ${tag(c)}</td><td class="nm">${esc(q==='Cliente'?c.ingreso:c.egreso)}</td><td>${esc(c.banco)} <span class="mut">N° ${esc(c.codigo)}</span></td><td class="n"><b>${fmt(c.importe)}</b></td></tr>`).join('')}</tbody></table>`:'<div class="empty">No hay.</div>';
   $('#cheCar').innerHTML=r.ultima||L.length?tab(car,'Cliente'):'<div class="empty">Tocá <b>Traer caja de D&amp;D</b> para cargar los cheques.</div>';$('#chePro').innerHTML=tab(pro,'Proveedor')}
 
-function ver(v){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));['nuevo','historial','articulos','clientes','entregas','caja','ventas','compras','datos','usuarios'].forEach(x=>$('#v-'+x).hidden=x!==v);
+/* ---------- inicio (dashboard) ---------- */
+let ini=null;
+async function cargarInicio(){
+  const h=new Date().getHours();$('#iniHola').textContent=(h<13?'Buen día':h<20?'Buenas tardes':'Buenas noches')+', '+(yo.nombre||'').split(' ')[0];
+  $('#iniFecha').textContent=new Date().toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long'});
+  const n=ped.lineas.length;$('#iniNuevo').textContent=n?`Seguir presupuesto (${n} art.)`:'＋ Nuevo presupuesto';
+  try{ini=await rpc('inicio_dashboard',{p_token:token})}catch(e){if(e.code!=='SESION_VENCIDA')$('#iniKpis').innerHTML=`<div class="empty" style="grid-column:1/-1">${esc(err(e))}</div>`;return}
+  renderInicio()}
+const fmtM=n=>Math.abs(n)>=1e6?'$'+(n/1e6).toLocaleString('es-AR',{maximumFractionDigits:1})+' M':fmt(n);
+const pct=(a,b)=>b>0?Math.round((a-b)/b*100):null;
+const varTxt=v=>v==null?'':`<small class="${v>=0?'up':'down'}">${v>=0?'▲':'▼'} ${Math.abs(v)}% vs. mes pasado a esta fecha</small>`;
+function graf30(d){if(!d||!d.length)return'';const W=600,H=170,B=22,bw=W/d.length,mx=Math.max(1,...d.map(x=>+x.fo+ +x.in));
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Ventas de los últimos 30 días">${d.map((x,i)=>{const fo=Math.max(0,+x.fo),inf=Math.max(0,+x.in),hf=fo/mx*(H-B-6),hi=inf/mx*(H-B-6),X=i*bw+2,w=bw-4,dd=new Date(x.f+'T12:00');
+    return `<g><title>${dd.toLocaleDateString('es-AR',{weekday:'short',day:'numeric',month:'short'})}: ${fmt(fo+inf)} (facturado ${fmt(fo)} · remitos ${fmt(inf)})</title><rect x="${X}" y="0" width="${w}" height="${H-B}" fill="transparent"/><rect class="fo" x="${X}" y="${H-B-hf}" width="${w}" height="${hf}" rx="2"/><rect class="in" x="${X}" y="${H-B-hf-hi}" width="${w}" height="${hi}" rx="2"/>${i%5===4||i===d.length-1?`<text x="${X+w/2}" y="${H-6}" text-anchor="middle">${dd.getDate()}/${dd.getMonth()+1}</text>`:''}</g>`}).join('')}</svg>`}
+function renderInicio(){const r=ini,adm=yo.rol==='admin',E=r.entregas,P=r.presupuestos,D=r.deuda,C=r.cheques,S=r.sinStock,V=r.ventas;
+  const k=[];
+  if(adm&&V){const m=V.mes,tot=+m.fo+ +m.in,ant=+m.antFo+ +m.antIn,ult=V.dias.filter(x=>+x.fo+ +x.in>0).pop();
+    k.push(`<button class="kpi az" data-ir="ventas"><span class="mut">Ventas del mes</span><span class="big">${fmtM(tot)}</span><span class="mut">Fact. ${fmtM(m.fo)} · Remitos ${fmtM(m.in)}</span>${varTxt(pct(tot,ant))}</button>`);
+    if(ult)k.push(`<button class="kpi az" data-ir="ventas"><span class="mut">Última jornada (${esc(fDia(ult.f))})</span><span class="big">${fmtM(+ult.fo+ +ult.in)}</span><span class="mut">Fact. ${fmtM(ult.fo)} · Remitos ${fmtM(ult.in)}</span></button>`)}
+  k.push(`<button class="kpi${E.atrasadas?' bad':''}" data-ir="entregas"><span class="mut">Entregas</span><span class="big">${E.hoy} hoy</span><span class="mut">${E.atrasadas?`<b>${E.atrasadas} atrasadas</b> · `:''}${E.proximas} próximas · ${r.depositos} en depósito</span></button>`);
+  k.push(`<button class="kpi" data-ir="historial"><span class="mut">Presupuestos hoy</span><span class="big">${P.hoy}</span><span class="mut">${fmt(P.hoyTotal)} · ${P.pend} sin pasar a D&amp;D (30 días)</span></button>`);
+  k.push(`<button class="kpi bad" data-ir="clientes" data-t="deudores"><span class="mut">Deuda de clientes</span><span class="big">${fmtM(D.total)}</span><span class="mut">${D.n} clientes con saldo</span></button>`);
+  k.push(`<button class="kpi${C.nPagar?' bad':''}" data-ir="caja" data-t="che"><span class="mut">Cheques próximos 7 días</span><span class="big">${fmtM(C.pagar)}</span><span class="mut">${C.nPagar} propios a pagar · ${fmt(C.cobrar)} a depositar (${C.nCobrar})</span></button>`);
+  k.push(`<button class="kpi${S.n?' bad':''}" data-ir="${adm?'compras':'articulos'}"><span class="mut">Sin stock que se vende</span><span class="big">${S.n}</span><span class="mut">artículos vendidos en 60 días con stock 0</span></button>`);
+  $('#iniKpis').innerHTML=k.join('');
+  // alertas
+  const a=[];
+  if(E.atrasadas)a.push(['bad','entregas','',`<b>${E.atrasadas} entrega${E.atrasadas>1?'s':''} atrasada${E.atrasadas>1?'s':''}</b> — reprogramalas o marcalas entregadas.`]);
+  if(E.hoy)a.push(['az','entregas','',`<b>${E.hoy} entrega${E.hoy>1?'s':''} para hoy.</b> Armá la hoja de ruta.`]);
+  if(C.nPagar)a.push(['bad','caja','che',`<b>${C.nPagar} cheque${C.nPagar>1?'s':''} propio${C.nPagar>1?'s':''}</b> vence${C.nPagar>1?'n':''} en 7 días o ya venció: ${fmt(C.pagar)}.`]);
+  if(C.nCobrar)a.push(['az','caja','che',`<b>${C.nCobrar} cheque${C.nCobrar>1?'s':''} de clientes</b> para depositar: ${fmt(C.cobrar)}.`]);
+  if(r.caja.sinCerrar)a.push(['','caja','cie',`<b>${r.caja.sinCerrar} día${r.caja.sinCerrar>1?'s':''} con caja sin cerrar</b> en la última semana.`]);
+  if(P.pend)a.push(['','historial','',`<b>${P.pend} presupuesto${P.pend>1?'s':''}</b> enviados que todavía no pasaron a D&amp;D (${fmt(P.pendTotal)}).`]);
+  const sf=r.sync&&r.sync.fecha;if(sf&&(Date.now()-new Date(sf))>2*864e5)a.push(['bad','datos','',`<b>Los precios no se actualizan desde ${esc(fDia(sf))}.</b>${adm?' Actualizalos desde D&amp;D.':' Avisale al administrador.'}`]);
+  const alertas=`<div class="box"><h3>Para atender</h3>${a.length?a.map(x=>`<div class="alerta ${x[0]}" data-ir="${x[1]}" data-t="${x[2]}"><span>${x[3]}</span></div>`).join(''):'<div class="mut">Todo al día. 👌</div>'}</div>`;
+  const entL=`<div class="box"><h3>Próximas entregas <a data-ir="entregas">Ver todas</a></h3>${E.lista.length?`<ul class="ilist">${E.lista.map(e=>`<li data-ir="entregas"><span class="v">${e.fecha?esc(fDia(e.fecha)):'Sin fecha'}</span><span class="nm">${esc(e.cliente)}<span class="mut"> · ${esc(e.direccion||'')}${e.turno?' · '+esc(e.turno):''}</span></span><span class="tag${e.fecha&&e.fecha<r.hoy?' bad':''}">${esc(e.estado)}</span></li>`).join('')}</ul>`:'<div class="mut">No hay entregas pendientes.</div>'}</div>`;
+  const preL=`<div class="box"><h3>Últimos presupuestos <a data-ir="historial">Historial</a></h3>${P.ultimos.length?`<ul class="ilist">${P.ultimos.map(p=>`<li data-ir="historial"><span class="nm">${esc(p.cliente||'Sin cliente')}<span class="mut"> · ${esc(fDia(p.fecha))}${p.autor?' · '+esc(p.autor):''}</span></span><span class="tag${p.estado==='En D&D'?' y':''}">${esc(p.estado)}</span><span class="v">${fmt(p.total)}</span></li>`).join('')}</ul>`:'<div class="mut">Todavía no hay presupuestos.</div>'}</div>`;
+  const deuL=`<div class="box"><h3>Mayores deudores <a data-ir="clientes" data-t="deudores">Ver todos</a></h3>${D.top.length?`<ul class="ilist">${D.top.map(c=>`<li data-cli="${esc(c.id)}"><span class="nm">${esc(c.nom)}${c.desde?`<span class="mut"> · desde ${esc(fDia(c.desde))}</span>`:''}</span><span class="v down">${fmt(c.saldo)}</span></li>`).join('')}</ul>`:'<div class="mut">Nadie debe. 🎉</div>'}</div>`;
+  const stL=`<div class="box"><h3>Sin stock (se venden) <a data-ir="${adm?'compras':'articulos'}">${adm?'Ir a Compras':'Ver artículos'}</a></h3>${S.lista.length?`<ul class="ilist">${S.lista.map(x=>`<li data-ir="${adm?'compras':'articulos'}"><span class="nm">${esc(x.nom)}</span><span class="mut">${esc(fmtN(+x.vend))} vend. en 60 d</span></li>`).join('')}</ul>`:'<div class="mut">Nada en cero.</div>'}</div>`;
+  let izq='';
+  if(adm&&V){izq+=`<div class="box"><h3>Ventas últimos 30 días <a data-ir="ventas">Ver ventas</a></h3><div class="igraf">${graf30(V.dias)}</div><div class="ley"><span><i style="background:#213b8b"></i>Facturado (A/B)</span><span><i style="background:#00a36f"></i>Remitos</span><span style="margin-left:auto">Datos de D&amp;D hasta ${esc(fDia(V.ultima))}</span></div></div>`;
+    if(V.top.length)izq+=`<div class="box"><h3>Más vendidos del mes</h3><ul class="ilist">${V.top.map((x,i)=>`<li data-ir="ventas"><span class="mut">${i+1}</span><span class="nm">${esc(x.nom)}<span class="mut"> · ${esc(fmtN(+x.cant))} u.</span></span><span class="v">${fmt(x.total)}</span></li>`).join('')}</ul></div>`}
+  izq+=entL+preL;
+  const cel=innerWidth<900;$('#iniIzq').innerHTML=(cel?alertas:'')+izq;$('#iniDer').innerHTML=(cel?'':alertas)+deuL+stL}
+function irA(v,t){if(t){if(v==='clientes')cliTab=t;if(v==='caja')cajaTab=t;if(v==='entregas')entTab=t}ver(v)}
+$('#v-inicio').addEventListener('click',e=>{const c=e.target.closest('[data-cli]');if(c){abrirFicha(c.dataset.cli);return}
+  const b=e.target.closest('[data-ir]');if(b)irA(b.dataset.ir,b.dataset.t)});
+$('#iniNuevo').addEventListener('click',()=>ver('nuevo'));
+
+function ver(v){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));['inicio','nuevo','historial','articulos','clientes','entregas','caja','ventas','compras','datos','usuarios'].forEach(x=>$('#v-'+x).hidden=x!==v);
   if(v==='caja'){$('#cajaTabGas').hidden=yo.rol!=='admin';if(cajaTab==='gas'&&yo.rol!=='admin')cajaTab='dia';tabCaja(cajaTab)}
   if(v==='ventas'){cargarVentas();vistaVen(venVista);estadoSync()}if(v==='compras')cargarCompras();
   if(v==='articulos')cargarArts();
   if(v==='entregas'){tabEnt(entTab);cargarEnts()}
   if(v==='clientes'){tabCli(cliTab);if(cliTab!=='pagos')cargarPagos()}
-  if(v==='historial')cargarHist();if(v==='datos'){renderInfo();cargarCatalogo()}if(v==='usuarios')cargarUsuarios();window.scrollTo(0,0)}
+  if(v==='inicio')cargarInicio();if(v==='historial')cargarHist();if(v==='datos'){renderInfo();cargarCatalogo()}if(v==='usuarios')cargarUsuarios();window.scrollTo(0,0)}
 $('#nav').addEventListener('click',e=>{if(e.target.dataset.v)ver(e.target.dataset.v)});
 
 render();
