@@ -192,25 +192,40 @@ const docs = async (get, N, msg, token, call) => {
         if (/Ingreso al Sistema/.test(r0))
           throw new Error("Entrá a D&D Soft con tu usuario primero");
         const n = +(r0.match(/de\s*(\d+)/) || [0, 1])[1];
-        const one = async (p) => {
-          const r =
-            p == 1
-              ? r0
-              : await get(
-                  "index.php?module=" + mo + "&action=index&start=" + p,
-                );
-          fn(new DOMParser().parseFromString(r, "text/html"));
-        };
-        const ps = [...Array(n)].map((_, i) => i + 1);
-        for (let i = 0; i < ps.length; i += 8) {
-          await Promise.all(ps.slice(i, i + 8).map(one));
+        // Se leen páginas hasta que no aparezcan registros nuevos; el total que informa D&D es solo orientativo.
+        const vistos = new Set();
+        const re = new RegExp("module=" + mo + "\\b.*[?&]record=(\\d+)");
+        let fin = false;
+        for (let i = 1; !fin; i += 8) {
+          if (i > 1500) throw new Error("D&D devolvió demasiadas páginas. No se cambió nada.");
+          const ps = [...Array(8)].map((_, k) => i + k);
+          const hs = await Promise.all(
+            ps.map((p) =>
+              p == 1
+                ? r0
+                : get("index.php?module=" + mo + "&action=index&start=" + p),
+            ),
+          );
+          for (let k = 0; k < hs.length; k++) {
+            if (/Ingreso al Sistema/.test(hs[k]))
+              throw new Error("Se cortó la sesión de D&D. Entrá de nuevo y repetí la actualización");
+            const doc = new DOMParser().parseFromString(hs[k], "text/html");
+            const antes = vistos.size;
+            for (const a of doc.querySelectorAll('a[href*="record="]')) {
+              const x = a.getAttribute("href").match(re);
+              if (x) vistos.add(x[1]);
+            }
+            fn(doc);
+            if (vistos.size == antes && ps[k] >= n) {
+              fin = true;
+              break;
+            }
+          }
           m.textContent =
             "Leyendo " +
             (mo == "Products" ? "artículos" : "clientes") +
             "... " +
-            Math.min(i + 8, n) +
-            "/" +
-            n;
+            vistos.size;
         }
       };
       await all("Products", (doc) => {
