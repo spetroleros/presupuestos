@@ -90,6 +90,15 @@ ol li{margin-bottom:6px}
 #venVista{margin-left:12px}@media(max-width:700px){#venVista{margin-left:0;width:100%}#venVista button{flex:1}}
 @media(max-width:700px){.vlin td:nth-child(2){width:34px}.vlin td:nth-child(3){width:92px}.arts .vlin tr{display:table-row!important;padding:0}.arts .vlin td{display:table-cell;padding:3px 4px!important;border-bottom:1px dashed var(--line)!important}.arts td[colspan]{grid-column:1/-1}}
 .pbar{height:6px;border-radius:3px;background:#00a36f;margin-top:4px}
+/* ---------- control de stock ---------- */
+.stf,.stok{display:grid;grid-template-columns:minmax(0,1fr) 150px auto;gap:8px 10px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.stf .stn{grid-column:1/-1;min-height:40px;padding:6px 10px;font-size:14px;border-width:1px}.stok{grid-template-columns:minmax(0,1fr) auto auto}.stok .big{font-size:24px;color:var(--azul)}
+.stf .nm,.stok .nm,.std b{overflow-wrap:anywhere}.sth{margin:20px 0 0;font-size:17px;color:var(--azul)}
+.stb{height:8px;border-radius:4px;background:var(--line);margin-top:10px;overflow:hidden}.stb i{display:block;height:100%;background:#00a36f}
+#stKpis .kpi[aria-pressed=true]{outline:2px solid var(--azul)}#stDif .kpi{cursor:default}#stDif .kpi .big{font-size:clamp(22px,5.4vw,30px)}
+.std .big{font-size:26px}.stc{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:8px}.staviso{margin:8px 0 0;padding:8px 10px;border-radius:8px;background:var(--bg);font-size:14px}
+@media(max-width:600px){.stf{grid-template-columns:minmax(0,1fr) auto}.stf .nm{grid-column:1/-1}#stTabs{width:100%;margin-left:0!important}#stTabs button{flex:1;padding:8px 6px}.std .row button{flex:1 1 auto}}
+.std .stmas{color:var(--azul)}
 /* ---------- inicio (dashboard) ---------- */
 .ini-top{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;margin-bottom:14px}
 .ini-top h2{font-size:clamp(26px,4vw,34px);color:var(--azul)}
@@ -179,6 +188,7 @@ dialog .in{padding:18px;max-height:80vh;overflow:auto}
     <button data-v="nuevo">Nuevo</button>
     <button data-v="historial">Historial</button>
     <button data-v="articulos">Artículos</button>
+    <button data-v="stock">Stock</button>
     <button data-v="clientes">Clientes</button>
     <button data-v="entregas">Entregas</button>
     <button data-v="caja">Caja</button>
@@ -325,6 +335,17 @@ dialog .in{padding:18px;max-height:80vh;overflow:auto}
       <div class="box"><div class="scroll" id="auTabla"></div></div>
     </div>
     <dialog id="dlgArt"><div class="in" id="dlgIn"></div></dialog>
+  </section>
+
+  <section id="v-stock" hidden>
+    <div class="row" style="margin-bottom:6px">
+      <h2 style="font-size:28px">Control de stock</h2>
+      <div class="seg" id="stTabs" style="margin-left:auto"><button data-t="contar" class="on">Contar hoy</button><button data-t="alertas">Alertas</button><button data-t="dif" id="stTabDif" hidden>Diferencias</button></div>
+    </div>
+    <div class="mut" id="stSync" style="margin-bottom:12px"></div>
+    <div id="stContar"></div>
+    <div id="stAlertas" hidden><div class="kpis" id="stKpis"></div><p id="stTxt" class="mut" style="margin:0 0 12px"></p><div class="box"><label for="stBus">Buscar</label><input id="stBus" placeholder="Nombre o código"></div><div id="stTabla"></div></div>
+    <div id="stDif" hidden></div>
   </section>
 
   <section id="v-clientes" hidden>
@@ -559,7 +580,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const fmt=n=>'$'+Math.round(n).toLocaleString('es-AR');
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/(\d),(\d)/g,'$1.$2').replace(/(\d+)\.(\d*[1-9])0+(?!\d)/g,'$1.$2').replace(/(\d+)\.0+(?!\d)/g,'$1').replace(/n[°º]\s*/g,'n').replace(/\s+/g,' ').trim();
 const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2400)};
-const MSJ={SIN_CONEXION:'Falta cargar el usuario y la clave de D&D en Precios → Conexión con D&D.',LOGIN_DD:'D&D rechazó el usuario o la clave guardados. Revisalos en Precios → Conexión con D&D.',FALTA_USUARIO:'Falta el usuario de D&D.',FALTA_COMPROBANTE:'Indicá la venta en D&D: tipo y número de comprobante.',DATOS_INCORRECTOS:'Usuario o clave incorrectos.',BLOQUEADO:'Demasiados intentos. Probá en 15 minutos.',CLAVE_CORTA:'La clave tiene que tener al menos 6 caracteres.',USUARIO_EXISTE:'Ese usuario ya existe.',SOLO_ADMIN:'Solo un administrador puede hacer esto.',YA_EXISTE:'Ya hay un administrador creado.',NO_A_VOS_MISMO:'No podés desactivarte a vos mismo.'};
+const MSJ={CONTEO_INVALIDO:'La cantidad tiene que ser 0 o más.',SIN_ARTICULO:'Ese artículo ya no está en la app. Recargá la página.',YA_RESUELTO:'Ese conteo de hoy ya fue resuelto por el administrador.',SIN_CONEXION:'Falta cargar el usuario y la clave de D&D en Precios → Conexión con D&D.',LOGIN_DD:'D&D rechazó el usuario o la clave guardados. Revisalos en Precios → Conexión con D&D.',FALTA_USUARIO:'Falta el usuario de D&D.',FALTA_COMPROBANTE:'Indicá la venta en D&D: tipo y número de comprobante.',DATOS_INCORRECTOS:'Usuario o clave incorrectos.',BLOQUEADO:'Demasiados intentos. Probá en 15 minutos.',CLAVE_CORTA:'La clave tiene que tener al menos 6 caracteres.',USUARIO_EXISTE:'Ese usuario ya existe.',SOLO_ADMIN:'Solo un administrador puede hacer esto.',YA_EXISTE:'Ya hay un administrador creado.',NO_A_VOS_MISMO:'No podés desactivarte a vos mismo.'};
 const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
 
 let token=ls.get('sp_token'), yo=null;
@@ -874,6 +895,74 @@ $('#auPrint').addEventListener('click',()=>{const L=filtrarAum();if(!L.length)re
 
 function tabArt(t){artTab=t;document.querySelectorAll('#artTabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));['lista','reponer','aumentos'].forEach(x=>$('#art-'+x).hidden=x!==t);renderArts()}
 $('#artTabs').addEventListener('click',e=>{if(e.target.dataset.t)tabArt(e.target.dataset.t)});
+
+/* ---------- control de stock ---------- */
+let stTab='contar',stData=null,stExtra=[],stN=10,stGrupo='neg';
+const stHora=f=>f?new Date(f).toLocaleString('es-AR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}):'—';
+const stDif=c=>+c.contado-(+c.stock+ +c.apart);
+const stSig=n=>(n>0?'+':n<0?'−':'')+fmtN(Math.abs(n));
+async function cargarStock(){if(!stData)$('#stContar').innerHTML='<div class="empty">Cargando…</div>';
+  try{const r=await rpc('stock_control',{p_token:token});r.articulos=(r.articulos||[]).map(a=>({...a,stock:+a.stock,apart:+a.apart||0,precio:+a.precio,s30:Math.max(0,+a.s30||0),s90:Math.max(0,+a.s90||0),min:num(a.min),rub:a.rubro||rubroAuto(a.nom),_n:norm(a.cod+' '+a.nom)}));stData=r;renderStock()}
+  catch(e){if(e.code!=='SESION_VENCIDA')$('#stContar').innerHTML=`<div class="empty">${esc(err(e))}</div>`}}
+/* Lista del día: 7 de cada 10 son los que dan negativo y se venden; el resto, los que más plata mueven. No repite lo contado en 30 días. */
+function stLista(){const D=stData,hoy=new Map((D.deHoy||[]).map(c=>[c.id,c])),lim=new Date(D.hoy+'T12:00');lim.setDate(lim.getDate()-30);
+  const libre=D.articulos.filter(a=>!hoy.has(a.id)&&(!a.ult||a.ultEst==='Recontar'||new Date(a.ult+'T12:00')<lim)),plata=(a,b)=>b.s90*b.precio-a.s90*a.precio;
+  const rec=libre.filter(a=>a.ultEst==='Recontar').map(a=>({...a,mot:'Volver a contar'})),R=libre.filter(a=>a.ultEst!=='Recontar');
+  const neg=R.filter(a=>a.stock<0&&a.s90>0).sort(plata).map(a=>({...a,mot:'No cierra en el sistema'})),mov=R.filter(a=>a.stock>=0&&a.s90>0).sort(plata).map(a=>({...a,mot:'De los que más se venden'})),otros=R.filter(a=>!a.s90).sort((a,b)=>a.stock-b.stock).map(a=>({...a,mot:'Sin ventas hace 90 días'}));
+  const L=[...rec],falta=()=>Math.max(0,stN-hoy.size-L.length);
+  while(falta()&&(neg.length||mov.length||otros.length)){const i=(hoy.size+L.length)%10,o=i%3===2?[mov,neg,otros]:[neg,mov,otros];L.push(o.find(x=>x.length).shift())}
+  stExtra.forEach(id=>{if(!hoy.has(id)&&!L.some(a=>a.id===id)){const a=D.articulos.find(x=>x.id===id);if(a)L.push({...a,mot:'Agregado a mano'})}});
+  return{pend:L.sort((a,b)=>a.rub.localeCompare(b.rub)||a.nom.localeCompare(b.nom,'es',{numeric:true})),hechos:[...hoy.values()].map(c=>({...(D.articulos.find(a=>a.id===c.id)||{nom:'Artículo dado de baja',cod:'',rub:''}),...c}))}}
+const stForm=(a,v,n)=>`<form class="stf" data-cont="${esc(a.id)}"><div class="nm"><b>${esc(a.nom)}</b><div class="mut">Cód. ${esc(a.cod)}${a.mot?' · '+esc(a.mot):''}</div></div>
+  <input name="c" type="number" min="0" step="any" inputmode="decimal" required placeholder="¿Cuántos hay?" aria-label="Cantidad contada de ${esc(a.nom)}" value="${esc(v??'')}"><button class="y">Guardar</button>
+  <input name="n" class="stn" maxlength="300" placeholder="Nota (opcional): golpeados, cortados…" aria-label="Nota" value="${esc(n??'')}"></form>`;
+function renderStContar(){const{pend,hechos}=stLista(),tot=pend.length+hechos.length;let r='';
+  $('#stContar').innerHTML=`<div class="box"><div class="row"><b>${pend.length?`Contados ${hechos.length} de ${tot}`:'Listo por hoy'}</b><span class="mut" style="margin-left:auto">Contá todo lo que hay en el corralón</span></div><div class="stb"><i style="width:${tot?hechos.length/tot*100:0}%"></i></div>
+    <p class="mut" style="margin:8px 0 0">Incluí lo que ya está vendido y todavía no se retiró. Si no hay ninguno, poné 0.</p></div>
+  ${pend.map(a=>{const h=a.rub!==r?`<h3 class="sth">${esc(a.rub)}</h3>`:'';r=a.rub;return h+stForm(a)}).join('')||'<div class="empty">No queda nada para contar en la lista de hoy.</div>'}
+  <div class="row" style="margin:16px 0"><button id="stMas">Sumar 10 más</button></div>
+  <div class="box"><label for="stOtro">Contar otro artículo</label><input id="stOtro" placeholder="Nombre o código" autocomplete="off"><ul class="res" id="stOtroRes" hidden></ul></div>
+  ${hechos.length?`<h3 class="sth">Contados hoy</h3>${hechos.map(a=>`<div class="stok" data-hecho="${esc(a.id)}"><div class="nm"><b>${esc(a.nom)}</b><div class="mut">${esc(a.autor||'')}${a.nota?' · '+esc(a.nota):''}</div></div><span class="big">${esc(fmtN(+a.contado))}</span><button data-corr="${esc(a.id)}">Corregir</button></div>`).join('')}`:''}`}
+function stGrupos(){const A=stData.articulos,plata=(a,b)=>b.s90*b.precio-a.s90*a.precio;const dias=a=>a.s30>0?a.stock/(a.s30/30):Infinity;
+  return{neg:A.filter(a=>a.stock<0).sort(plata),cero:A.filter(a=>a.stock===0&&a.s90>0).sort(plata),poco:A.filter(a=>a.stock>0&&(dias(a)<=10||(a.min!=null&&a.stock<=a.min))).sort((a,b)=>dias(a)-dias(b)),apart:A.filter(a=>a.apart>0)}}
+const ST_TXT={neg:'Se vendió más de lo que D&D dice que había. Puede faltar cargar una compra, o haberse descontado de otra medida. Hay que contarlos.',cero:'D&D dice 0 y se vendieron en los últimos 90 días.',poco:'Al ritmo de venta del último mes alcanzan para 10 días o menos, o están bajo el mínimo.',apart:'Ya vendido en D&D, pero sigue en el corralón: depósitos sin retirar y entregas que no salieron.'};
+function renderStAlertas(){const G=stGrupos(),q=norm($('#stBus')?.value||''),k=[['neg','stock negativo','bad'],['cero','sin stock y se venden','bad'],['poco','por agotarse',''],['apart','con vendido sin retirar','az']];
+  const L=G[stGrupo].filter(a=>!q||q.split(' ').every(t=>a._n.includes(t)));
+  $('#stKpis').innerHTML=k.map(([i,t,c])=>`<button class="kpi ${c}" data-g="${i}" aria-pressed="${stGrupo===i}"><span class="big">${G[i].length}</span><span class="mut">${t}</span></button>`).join('');
+  $('#stTxt').textContent=ST_TXT[stGrupo];
+  $('#stTabla').innerHTML=L.length?`<table class="arts sta"><thead><tr><th>Artículo</th><th class="n">Para vender</th><th class="n">Vendido sin retirar</th><th class="n">Debería haber</th><th class="n">Salió 30 d</th></tr></thead><tbody>${L.map(a=>`<tr><td class="nm"><b>${esc(a.nom)}</b><div class="mut">Cód. ${esc(a.cod)} · ${esc(a.rub)}</div></td>
+   <td class="n"><span class="cl mut">Para vender </span><span class="tag${a.stock<=0?' bad':''}">${esc(fmtN(a.stock))}</span></td><td class="n${a.apart?'':' hm'}"><span class="cl mut">Sin retirar </span>${a.apart?esc(fmtN(a.apart)):'<span class="mut">—</span>'}</td><td class="n${a.apart?'':' hm'}"><span class="cl mut">Debería haber </span>${a.stock+a.apart<0?'<span class="mut">—</span>':esc(fmtN(a.stock+a.apart))}</td>
+   <td class="n"><span class="cl mut">Salió 30 d </span>${esc(fmtN(a.s30))}${a.stock>0&&a.s30>0?`<div class="mut">alcanza ${Math.floor(a.stock/(a.s30/30))} días</div>`:''}</td></tr>`).join('')}</tbody></table>`:`<div class="empty">${q?'No hay artículos con ese nombre en este grupo.':'No hay ninguno.'}</div>`}
+function renderStDif(){const C=stData.conteos||[],P=C.filter(c=>c.estado==='Pendiente'),D=P.filter(c=>stDif(c)!==0).sort((a,b)=>Math.abs(stDif(b)*b.precio)-Math.abs(stDif(a)*a.precio)),ok=P.length-D.length,H=C.filter(c=>c.estado!=='Pendiente').slice(0,30);
+  const fa=D.filter(c=>stDif(c)<0).reduce((t,c)=>t-stDif(c)*c.precio,0),so=D.filter(c=>stDif(c)>0).reduce((t,c)=>t+stDif(c)*c.precio,0);
+  $('#stDif').innerHTML=`<div class="kpis"><div class="kpi${D.length?' bad':''}"><span class="big">${D.length}</span><span class="mut">diferencias para revisar</span></div><div class="kpi bad"><span class="big">${fmtM(fa)}</span><span class="mut">menos que en D&amp;D, a precio de venta</span></div><div class="kpi az"><span class="big">${fmtM(so)}</span><span class="mut">más que en D&amp;D, a precio de venta</span></div><div class="kpi"><span class="big">${ok}</span><span class="mut">contados sin diferencia</span></div></div>
+  ${D.length?`<div class="row" style="margin-bottom:12px"><span class="mut" style="flex:1 1 220px">El ajuste se carga a mano en D&amp;D. La app no lo modifica.</span><button id="stCopiar">Copiar lista de ajustes</button></div>`:''}
+  ${D.map(c=>{const d=stDif(c),v=+c.vendDia||0;return`<div class="box std"><div class="row"><div style="flex:1 1 200px"><b>${esc(c.nom)}</b><div class="mut">Cód. ${esc(c.cod)} · contó ${esc(c.autor)}, ${esc(stHora(c.fecha))}</div></div><div style="text-align:right"><span class="big ${d<0?'down':'stmas'}">${esc(stSig(d))}</span><div class="mut">${fmt(Math.abs(d)*c.precio)}</div></div></div>
+    <div class="stc"><span>Contado <b>${esc(fmtN(+c.contado))}</b></span><span>D&amp;D <b>${esc(fmtN(+c.stock))}</b></span>${+c.apart?`<span>Sin retirar <b>${esc(fmtN(+c.apart))}</b></span>`:''}<span class="mut">D&amp;D al ${esc(stHora(c.stockAl))}</span></div>
+    ${v>0&&d<0&&-d<=v?`<p class="staviso">Ese día se vendieron ${esc(fmtN(v))}. Si salieron antes de contar y después de actualizar, puede no ser una diferencia.</p>`:''}${c.nota?`<p class="mut" style="margin:6px 0 0">Nota: ${esc(c.nota)}</p>`:''}
+    <div class="row" style="margin-top:12px"><button class="pri" data-ce="Ajustado" data-id="${esc(c.id)}">Ya lo ajusté en D&amp;D</button><button data-ce="Recontar" data-id="${esc(c.id)}">Volver a contar</button><button data-ce="Descartado" data-id="${esc(c.id)}">Descartar</button></div></div>`}).join('')||'<div class="empty">No hay diferencias pendientes.</div>'}
+  ${H.length?`<details class="box"><summary><b>Ya resueltas</b> (${H.length})</summary><table class="hist"><tbody>${H.map(c=>`<tr><td>${esc(c.nom)}</td><td>${esc(stSig(stDif(c)))}</td><td>${esc(c.estado==='Recontar'?'Volver a contar':c.estado)} <button class="lnk" data-ce="Pendiente" data-id="${esc(c.id)}" style="text-decoration:underline">Deshacer</button></td></tr>`).join('')}</tbody></table></details>`:''}`}
+function renderStock(){if(!stData)return;const f=stData.sync&&stData.sync.fecha,h=f?(Date.now()-new Date(f))/36e5:null;
+  $('#stSync').textContent=`Stock de D&D al ${stHora(f)}.`+(h>24?' Tiene más de un día: conviene actualizar antes de contar.':'');
+  renderStContar();renderStAlertas();if(esAdmin())renderStDif()}
+function tabStock(t){if(t==='dif'&&!esAdmin())t='contar';stTab=t;$('#stTabDif').hidden=!esAdmin();document.querySelectorAll('#stTabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));$('#stContar').hidden=t!=='contar';$('#stAlertas').hidden=t!=='alertas';$('#stDif').hidden=t!=='dif'}
+$('#stTabs').addEventListener('click',e=>{if(e.target.dataset.t)tabStock(e.target.dataset.t)});
+$('#stBus').addEventListener('input',renderStAlertas);
+$('#stKpis').addEventListener('click',e=>{const b=e.target.closest('[data-g]');if(b){stGrupo=b.dataset.g;renderStAlertas()}});
+$('#stContar').addEventListener('submit',async e=>{e.preventDefault();const f=e.target,b=f.querySelector('button'),v=f.elements.c.value;if(v==='')return;b.disabled=true;
+  const otros=[...document.querySelectorAll('#stContar form')].filter(x=>x!==f).map(x=>[x.dataset.cont,x.elements.c.value,x.elements.n.value]);
+  try{await rpc('conteo_guardar',{p_token:token,p_id:f.dataset.cont,p_contado:+v,p_nota:f.elements.n.value.trim()});toast('Conteo guardado');await cargarStock();
+    otros.forEach(([id,c,n])=>{const x=[...document.querySelectorAll('#stContar form')].find(y=>y.dataset.cont===id);if(x){x.elements.c.value=c;x.elements.n.value=n}})}
+  catch(x){b.disabled=false;toast(err(x))}});
+$('#stContar').addEventListener('input',e=>{if(e.target.id!=='stOtro')return;const q=norm(e.target.value),ul=$('#stOtroRes');const L=q?stData.articulos.filter(a=>q.split(' ').every(t=>a._n.includes(t))).slice(0,8):[];ul.hidden=!L.length;ul.innerHTML=L.map(a=>`<li data-otro="${esc(a.id)}">${esc(a.nom)}</li>`).join('')});
+$('#stContar').addEventListener('click',e=>{const o=e.target.closest('[data-otro]'),c=e.target.dataset.corr;
+  if(e.target.id==='stMas'){stN=Math.max(stN,(stData.deHoy||[]).length+stLista().pend.length)+10;renderStContar()}
+  if(o){const id=o.dataset.otro,h=(stData.deHoy||[]).some(x=>x.id===id);if(!h&&!stExtra.includes(id))stExtra.push(id);renderStContar();if(h)stCorregir(id);else{const f=[...document.querySelectorAll('#stContar form')].find(y=>y.dataset.cont===id);if(f){f.scrollIntoView({block:'center'});f.elements.c.focus()}}}
+  if(c)stCorregir(c)});
+function stCorregir(id){const x=stLista().hechos.find(a=>a.id===id),el=[...document.querySelectorAll('[data-hecho]')].find(y=>y.dataset.hecho===id);if(!x||!el)return;el.outerHTML=stForm(x,x.contado,x.nota);const f=[...document.querySelectorAll('#stContar form')].find(y=>y.dataset.cont===id);f.scrollIntoView({block:'center'});f.elements.c.focus()}
+$('#stDif').addEventListener('click',async e=>{const s=e.target.dataset.ce;
+  if(e.target.id==='stCopiar'){const L=stData.conteos.filter(c=>c.estado==='Pendiente'&&stDif(c)!==0);try{await navigator.clipboard.writeText(['Ajustes de stock para cargar en D&D','',...L.map(c=>`${c.cod} · ${c.nom}: ${stDif(c)>0?'sumar':'restar'} ${fmtN(Math.abs(stDif(c)))}`)].join('\n'));toast('Lista copiada')}catch(x){toast('No pude copiar')}}
+  if(!s)return;e.target.disabled=true;try{await rpc('conteo_estado',{p_token:token,p_id:+e.target.dataset.id,p_estado:s});toast(s==='Ajustado'?'Marcado como ajustado':s==='Recontar'?'Vuelve a la lista de conteo':s==='Descartado'?'Descartado':'Vuelve a pendientes');await cargarStock()}catch(x){e.target.disabled=false;toast(err(x))}});
 
 /* ---------- clientes ---------- */
 let cliTab='todos',cliData={clientes:[]},tCliBus=0,pagos=[],pgSel=null;
@@ -1585,10 +1674,10 @@ $('#v-inicio').addEventListener('click',e=>{const c=e.target.closest('[data-cli]
   const b=e.target.closest('[data-ir]');if(b)irA(b.dataset.ir,b.dataset.t)});
 $('#iniNuevo').addEventListener('click',()=>ver('nuevo'));
 
-function ver(v){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));['inicio','nuevo','historial','articulos','clientes','entregas','caja','ventas','compras','datos','usuarios'].forEach(x=>$('#v-'+x).hidden=x!==v);
+function ver(v){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));['inicio','nuevo','historial','articulos','stock','clientes','entregas','caja','ventas','compras','datos','usuarios'].forEach(x=>$('#v-'+x).hidden=x!==v);
   if(v==='caja'){$('#cajaTabGas').hidden=yo.rol!=='admin';if(cajaTab==='gas'&&yo.rol!=='admin')cajaTab='dia';tabCaja(cajaTab)}
   if(v==='ventas'){cargarVentas();vistaVen(venVista);estadoSync()}if(v==='compras')cargarCompras();
-  if(v==='articulos')cargarArts();
+  if(v==='articulos')cargarArts();if(v==='stock'){tabStock(stTab);cargarStock()}
   if(v==='entregas'){tabEnt(entTab);cargarEnts()}
   if(v==='clientes'){tabCli(cliTab);if(cliTab!=='pagos')cargarPagos()}
   if(v==='inicio')cargarInicio();if(v==='historial')cargarHist();if(v==='datos'){renderInfo();cargarCatalogo()}if(v==='usuarios')cargarUsuarios();window.scrollTo(0,0)}
