@@ -556,10 +556,10 @@ dialog .in{padding:18px;max-height:80vh;overflow:auto}
         <div><label for="uNombre">Nombre</label><input id="uNombre" required></div>
         <div><label for="uUsu">Usuario</label><input id="uUsu" autocapitalize="none" required></div>
         <div><label for="uClave">Clave (mín. 6)</label><input id="uClave" type="text" minlength="6" required></div>
-        <div><label for="uRol">Rol</label><select id="uRol"><option value="vendedor">Vendedor</option><option value="admin">Administrador</option></select></div>
+        <div><label for="uRol">Rol</label><select id="uRol"><option value="vendedor">Vendedor</option><option value="deposito">Depósito / chofer</option><option value="admin">Administrador</option></select></div>
         <div style="align-self:end"><button class="y" style="width:100%">Agregar</button></div>
       </form>
-      <p class="mut">El vendedor arma, guarda y envía presupuestos. El administrador además actualiza precios y maneja usuarios. Con <b>Compras</b> tildado, un vendedor también ve la solapa Compras (pedidos y proveedores).</p>
+      <p class="mut">El vendedor arma, guarda y envía presupuestos. El administrador además actualiza precios y maneja usuarios. Con <b>Compras</b> tildado, un vendedor también ve la solapa Compras (pedidos y proveedores). El de <b>depósito / chofer</b> solo ve Stock y Entregas: cuenta artículos, marca entregas y toma la firma, sin ver precios, caja ni la lista de clientes.</p>
     </div>
     <div class="box">
       <h2 style="font-size:20px;margin-bottom:10px">Cambiar mi clave</h2>
@@ -580,7 +580,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const fmt=n=>'$'+Math.round(n).toLocaleString('es-AR');
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/(\d),(\d)/g,'$1.$2').replace(/(\d+)\.(\d*[1-9])0+(?!\d)/g,'$1.$2').replace(/(\d+)\.0+(?!\d)/g,'$1').replace(/n[°º]\s*/g,'n').replace(/\s+/g,' ').trim();
 const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2400)};
-const MSJ={CONTEO_INVALIDO:'La cantidad tiene que ser 0 o más.',SIN_ARTICULO:'Ese artículo ya no está en la app. Recargá la página.',YA_RESUELTO:'Ese conteo de hoy ya fue resuelto por el administrador.',SIN_CONEXION:'Falta cargar el usuario y la clave de D&D en Precios → Conexión con D&D.',LOGIN_DD:'D&D rechazó el usuario o la clave guardados. Revisalos en Precios → Conexión con D&D.',FALTA_USUARIO:'Falta el usuario de D&D.',FALTA_COMPROBANTE:'Indicá la venta en D&D: tipo y número de comprobante.',DATOS_INCORRECTOS:'Usuario o clave incorrectos.',BLOQUEADO:'Demasiados intentos. Probá en 15 minutos.',CLAVE_CORTA:'La clave tiene que tener al menos 6 caracteres.',USUARIO_EXISTE:'Ese usuario ya existe.',SOLO_ADMIN:'Solo un administrador puede hacer esto.',YA_EXISTE:'Ya hay un administrador creado.',NO_A_VOS_MISMO:'No podés desactivarte a vos mismo.'};
+const MSJ={SIN_PERMISO:'Tu usuario no tiene permiso para esto.',CONTEO_INVALIDO:'La cantidad tiene que ser 0 o más.',SIN_ARTICULO:'Ese artículo ya no está en la app. Recargá la página.',YA_RESUELTO:'Ese conteo de hoy ya fue resuelto por el administrador.',SIN_CONEXION:'Falta cargar el usuario y la clave de D&D en Precios → Conexión con D&D.',LOGIN_DD:'D&D rechazó el usuario o la clave guardados. Revisalos en Precios → Conexión con D&D.',FALTA_USUARIO:'Falta el usuario de D&D.',FALTA_COMPROBANTE:'Indicá la venta en D&D: tipo y número de comprobante.',DATOS_INCORRECTOS:'Usuario o clave incorrectos.',BLOQUEADO:'Demasiados intentos. Probá en 15 minutos.',CLAVE_CORTA:'La clave tiene que tener al menos 6 caracteres.',USUARIO_EXISTE:'Ese usuario ya existe.',SOLO_ADMIN:'Solo un administrador puede hacer esto.',YA_EXISTE:'Ya hay un administrador creado.',NO_A_VOS_MISMO:'No podés desactivarte a vos mismo.'};
 const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
 
 let token=ls.get('sp_token'), yo=null;
@@ -611,10 +611,14 @@ $('#fLogin').addEventListener('submit',async e=>{e.preventDefault();$('#lErr').t
 function salir(vencida){if(token&&!vencida)rpc('logout',{p_token:token}).catch(()=>{});token=null;yo=null;ls.set('sp_token',null);mostrarLogin();if(vencida)toast('Tu sesión venció. Ingresá de nuevo.')}
 $('#btnSalir').addEventListener('click',()=>salir(false));
 
+/* rol depósito / chofer: solo Stock y Entregas (la base rechaza el resto) */
+const VER_DEP=['stock','entregas'],esDep=()=>!!yo&&yo.rol==='deposito';
 async function entrar(){
   yo=await rpc('yo',{p_token:token});
   $('#v-login').hidden=true;$('#app').hidden=false;$('#nav').hidden=false;$('#who').hidden=false;
+  document.querySelectorAll('#nav button').forEach(b=>b.hidden=esDep()&&!VER_DEP.includes(b.dataset.v));$('#dNuevo').hidden=esDep();
   $('#whoName').textContent=yo.nombre;$('#navUsu').hidden=yo.rol!=='admin';$('#navVen').hidden=yo.rol!=='admin';$('#navCom').hidden=!yo.compras;$('#syncBox').hidden=yo.rol!=='admin';$('#corBox').hidden=yo.rol!=='admin';$('#bakBox').hidden=yo.rol!=='admin';$('#ddBox').hidden=yo.rol!=='admin';if(yo.rol==='admin')estadoSync();cargarCorralon();
+  if(esDep()){$('#aviso').hidden=true;ver('entregas');return}
   await cargarCatalogo();ver('inicio');
 }
 
@@ -745,7 +749,7 @@ $('#histWrap').addEventListener('change',async e=>{const id=e.target.dataset.est
 
 /* ---------- usuarios ---------- */
 async function cargarUsuarios(){try{const u=await rpc('usuarios_listar',{p_token:token});
-  $('#uBody').innerHTML=u.map(x=>`<tr><td><b>${esc(x.nombre)}</b></td><td>${esc(x.usuario)}</td><td>${x.rol==='admin'?'Administrador':'Vendedor'}</td><td>${x.rol==='admin'?'<span class="mut">Sí</span>':`<label class="row" style="font-weight:400;margin:0"><input type="checkbox" data-com="${esc(x.id)}"${x.compras?' checked':''} style="width:22px;min-height:22px"> Acceso</label>`}</td><td>${x.activo?'<span class="tag">Activo</span>':'<span class="tag bad">Inactivo</span>'}</td><td><div class="row"><button data-clave="${esc(x.id)}" data-n="${esc(x.nombre)}">Nueva clave</button>${x.usuario===yo.usuario?'':`<button data-act="${esc(x.id)}" data-v="${x.activo?'0':'1'}">${x.activo?'Desactivar':'Activar'}</button>`}</div></td></tr>`).join('')}catch(e){toast(err(e))}}
+  $('#uBody').innerHTML=u.map(x=>`<tr><td><b>${esc(x.nombre)}</b></td><td>${esc(x.usuario)}</td><td>${x.rol==='admin'?'Administrador':x.rol==='deposito'?'Depósito / chofer':'Vendedor'}</td><td>${x.rol==='admin'?'<span class="mut">Sí</span>':x.rol==='deposito'?'<span class="mut">No</span>':`<label class="row" style="font-weight:400;margin:0"><input type="checkbox" data-com="${esc(x.id)}"${x.compras?' checked':''} style="width:22px;min-height:22px"> Acceso</label>`}</td><td>${x.activo?'<span class="tag">Activo</span>':'<span class="tag bad">Inactivo</span>'}</td><td><div class="row"><button data-clave="${esc(x.id)}" data-n="${esc(x.nombre)}">Nueva clave</button>${x.usuario===yo.usuario?'':`<button data-act="${esc(x.id)}" data-v="${x.activo?'0':'1'}">${x.activo?'Desactivar':'Activar'}</button>`}</div></td></tr>`).join('')}catch(e){toast(err(e))}}
 $('#uBody').addEventListener('change',async e=>{const c=e.target.dataset.com;if(!c)return;try{await rpc('usuario_compras',{p_token:token,p_id:c,p_compras:e.target.checked});toast(e.target.checked?'Ahora puede entrar a Compras':'Ya no ve Compras')}catch(x){e.target.checked=!e.target.checked;toast(err(x))}});
 $('#uBody').addEventListener('click',async e=>{const c=e.target.dataset.clave,a=e.target.dataset.act;
   if(c){const fila=e.target.closest('td');if(fila.querySelector('form'))return;const f=document.createElement('form');f.className='row';f.style.marginTop='8px';f.innerHTML='<input type="text" minlength="6" required placeholder="Clave nueva" style="max-width:180px"><button class="pri">Guardar</button>';fila.append(f);f.querySelector('input').focus();
@@ -906,7 +910,7 @@ async function cargarStock(){if(!stData)$('#stContar').innerHTML='<div class="em
   catch(e){if(e.code!=='SESION_VENCIDA')$('#stContar').innerHTML=`<div class="empty">${esc(err(e))}</div>`}}
 /* Lista del día: 7 de cada 10 son los que dan negativo y se venden; el resto, los que más plata mueven. No repite lo contado en 30 días. */
 function stLista(){const D=stData,hoy=new Map((D.deHoy||[]).map(c=>[c.id,c])),lim=new Date(D.hoy+'T12:00');lim.setDate(lim.getDate()-30);
-  const libre=D.articulos.filter(a=>!hoy.has(a.id)&&(!a.ult||a.ultEst==='Recontar'||new Date(a.ult+'T12:00')<lim)),plata=(a,b)=>b.s90*b.precio-a.s90*a.precio;
+  const libre=D.articulos.filter(a=>!hoy.has(a.id)&&(!a.ult||a.ultEst==='Recontar'||new Date(a.ult+'T12:00')<lim)),plata=(a,b)=>a.orden-b.orden;
   const rec=libre.filter(a=>a.ultEst==='Recontar').map(a=>({...a,mot:'Volver a contar'})),R=libre.filter(a=>a.ultEst!=='Recontar');
   const neg=R.filter(a=>a.stock<0&&a.s90>0).sort(plata).map(a=>({...a,mot:'No cierra en el sistema'})),mov=R.filter(a=>a.stock>=0&&a.s90>0).sort(plata).map(a=>({...a,mot:'De los que más se venden'})),otros=R.filter(a=>!a.s90).sort((a,b)=>a.stock-b.stock).map(a=>({...a,mot:'Sin ventas hace 90 días'}));
   const L=[...rec],falta=()=>Math.max(0,stN-hoy.size-L.length);
@@ -923,7 +927,7 @@ function renderStContar(){const{pend,hechos}=stLista(),tot=pend.length+hechos.le
   <div class="row" style="margin:16px 0"><button id="stMas">Sumar 10 más</button></div>
   <div class="box"><label for="stOtro">Contar otro artículo</label><input id="stOtro" placeholder="Nombre o código" autocomplete="off"><ul class="res" id="stOtroRes" hidden></ul></div>
   ${hechos.length?`<h3 class="sth">Contados hoy</h3>${hechos.map(a=>`<div class="stok" data-hecho="${esc(a.id)}"><div class="nm"><b>${esc(a.nom)}</b><div class="mut">${esc(a.autor||'')}${a.nota?' · '+esc(a.nota):''}</div></div><span class="big">${esc(fmtN(+a.contado))}</span><button data-corr="${esc(a.id)}">Corregir</button></div>`).join('')}`:''}`}
-function stGrupos(){const A=stData.articulos,plata=(a,b)=>b.s90*b.precio-a.s90*a.precio;const dias=a=>a.s30>0?a.stock/(a.s30/30):Infinity;
+function stGrupos(){const A=stData.articulos,plata=(a,b)=>a.orden-b.orden;const dias=a=>a.s30>0?a.stock/(a.s30/30):Infinity;
   return{neg:A.filter(a=>a.stock<0).sort(plata),cero:A.filter(a=>a.stock===0&&a.s90>0).sort(plata),poco:A.filter(a=>a.stock>0&&(dias(a)<=10||(a.min!=null&&a.stock<=a.min))).sort((a,b)=>dias(a)-dias(b)),apart:A.filter(a=>a.apart>0)}}
 const ST_TXT={neg:'Se vendió más de lo que D&D dice que había. Puede faltar cargar una compra, o haberse descontado de otra medida. Hay que contarlos.',cero:'D&D dice 0 y se vendieron en los últimos 90 días.',poco:'Al ritmo de venta del último mes alcanzan para 10 días o menos, o están bajo el mínimo.',apart:'Ya vendido en D&D, pero sigue en el corralón: depósitos sin retirar y entregas que no salieron.'};
 function renderStAlertas(){const G=stGrupos(),q=norm($('#stBus')?.value||''),k=[['neg','stock negativo','bad'],['cero','sin stock y se venden','bad'],['poco','por agotarse',''],['apart','con vendido sin retirar','az']];
@@ -1054,7 +1058,7 @@ function cardEnt(e,acciones=true){const hoy=hoyD(),tarde=abierta(e)&&e.fecha&&e.
   ${e.direccion?`<div>📍 <a href="${esc(mapa(e.direccion))}" target="_blank" rel="noopener">${esc(e.direccion)}</a></div>`:'<div class="mut">📍 Retira en el corralón / sin dirección</div>'}
   <ul class="its">${(e.lineas||[]).map(l=>{const ent=+l.entregado||0;return`<li>${esc(fmtN(+l.cant))} ${esc(l.nom)}${ent&&ent<+l.cant?` <span class="tag bad">faltan ${esc(fmtN(+l.cant-ent))}</span>`:''}</li>`}).join('')}</ul>
   ${e.nota?`<div class="mut">📝 ${esc(e.nota)}</div>`:''}${e.estado==='Entregado'||e.estado==='Parcial'?`<div class="mut">✅ ${esc(new Date(e.entregadoAt).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short'}))}${e.recibio?' · recibió '+esc(e.recibio):''}${e.tieneFirma?' · firmado':''}</div>`:''}
-  ${acciones?`<div class="row">${abierta(e)?`<button class="y" data-eok="${esc(e.id)}">✅ Entregar</button>${e.estado!=='En camino'?`<button data-ecam="${esc(e.id)}">🚚 En camino</button>`:''}<button data-eed="${esc(e.id)}">Editar</button>`:''}<button data-erem="${esc(e.id)}">🖨️ Remito</button>${e.tel&&abierta(e)?`<a class="btnlike" target="_blank" rel="noopener" href="${esc(waEnt(e))}">📲 Avisar</a>`:''}</div>`:''}</div>`}
+  ${acciones?`<div class="row">${abierta(e)?`<button class="y" data-eok="${esc(e.id)}">✅ Entregar</button>${e.estado!=='En camino'?`<button data-ecam="${esc(e.id)}">🚚 En camino</button>`:''}${esDep()?'':`<button data-eed="${esc(e.id)}">Editar</button>`}`:''}<button data-erem="${esc(e.id)}">🖨️ Remito</button>${e.tel&&abierta(e)?`<a class="btnlike" target="_blank" rel="noopener" href="${esc(waEnt(e))}">📲 Avisar</a>`:''}</div>`:''}</div>`}
 function waEnt(e){const t=telWa(e.tel);const hoy=e.fecha===hoyD();const msg=`Hola! Te escribimos de SPetroleros. Tu pedido ${esc(e.id)} ${hoy?'sale hoy'+(e.turno?' a la '+e.turno.toLowerCase():''):e.fecha?'está programado para el '+fDia(e.fecha)+(e.turno?' a la '+e.turno.toLowerCase():''):'está listo'}${e.direccion?' a '+e.direccion:''}.\n\n${(e.lineas||[]).map(l=>`▪️ ${fmtN(+l.cant)} ${l.nom}`).join('\n')}\n\nAvisanos si va a haber alguien para recibir. ¡Gracias!`;
   return(t?`https://wa.me/${t}?text=`:'https://wa.me/?text=')+encodeURIComponent(msg.replace(/&amp;/g,'&'))}
 function renderPend(){const q=norm($('#eBus').value),chOn=$('#eChof').selectedIndex>0,ch=$('#eChof').value;
@@ -1454,7 +1458,7 @@ function cardDep(d){const n=diasD(d.fecha),Q=(d.lineas||[]).reduce((t,l)=>t+depQ
    <table class="arts dept" style="margin-top:8px"><thead><tr><th>Artículo</th><th class="n">Compró</th><th class="n">Retiró</th><th class="n">Pedido</th><th class="n">Queda</th></tr></thead><tbody>${(d.lineas||[]).map(l=>`<tr><td class="nm">${esc(l.nom)}<div class="mut">Cód. ${esc(l.cod||'')}</div></td><td class="n"><span class="cl mut">Compró </span>${esc(fmtN(+l.cant))}</td><td class="n"><span class="cl mut">Retiró </span>${+l.ret?esc(fmtN(+l.ret)):'—'}</td><td class="n"><span class="cl mut">Pedido </span>${+l.sol?`<span class="tag">${esc(fmtN(+l.sol))}</span>`:'—'}</td><td class="n"><span class="cl mut">Queda </span><b>${esc(fmtN(depQueda(l)))}</b></td></tr>`).join('')}</tbody></table>
    ${(d.retiros||[]).length?`<div class="mut" style="margin-top:6px">Retiros: ${d.retiros.map(r=>`${esc(r.id)} (${esc(r.estado)}${r.entregadoAt?' '+esc(fDia(r.entregadoAt)):r.fecha?' para el '+esc(fDia(r.fecha)):''})`).join(' · ')}</div>`:''}
    ${d.nota?`<div class="mut">📝 ${esc(d.nota)}</div>`:''}
-   <div class="row">${Q>0?`<button class="y" data-dret="${esc(d.id)}">📦 Pedir retiro</button>`:''}${Q>0?`<a class="btnlike" target="_blank" rel="noopener" href="${esc(waDep(d))}">📲 Recordar</a>`:''}${!S&&!(d.retiros||[]).length?`<button data-ded="${esc(d.id)}">Editar</button>`:''}${esAdmin()&&!(d.retiros||[]).length?`<button data-danu="${esc(d.id)}" style="margin-left:auto">Anular</button>`:''}</div></div>`}
+   <div class="row">${Q>0&&!esDep()?`<button class="y" data-dret="${esc(d.id)}">📦 Pedir retiro</button>`:''}${Q>0?`<a class="btnlike" target="_blank" rel="noopener" href="${esc(waDep(d))}">📲 Recordar</a>`:''}${!esDep()&&!S&&!(d.retiros||[]).length?`<button data-ded="${esc(d.id)}">Editar</button>`:''}${esAdmin()&&!(d.retiros||[]).length?`<button data-danu="${esc(d.id)}" style="margin-left:auto">Anular</button>`:''}</div></div>`}
 function waDep(d){const t=telWa(d.tel),nom=String(d.cliente||'').split(/[ ,]/)[0];const L=(d.lineas||[]).filter(l=>depQueda(l)>0);
   const msg=[`Hola ${nom}! Te escribimos de ${cor.nombre||'SPetroleros'}.`,'',`Te recordamos que tenés en depósito para retirar${d.comprobante?' ('+compTxt(d.comprobante)+')':''}:`,...L.map(l=>`▪️ ${fmtN(depQueda(l))} x ${l.nom}`),'','Avisanos con unos días de anticipación cuándo la querés retirar o si te la llevamos. ¡Gracias!'].join('\n');
   return(t?`https://wa.me/${t}?text=`:'https://wa.me/?text=')+encodeURIComponent(msg)}
@@ -1674,7 +1678,7 @@ $('#v-inicio').addEventListener('click',e=>{const c=e.target.closest('[data-cli]
   const b=e.target.closest('[data-ir]');if(b)irA(b.dataset.ir,b.dataset.t)});
 $('#iniNuevo').addEventListener('click',()=>ver('nuevo'));
 
-function ver(v){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));['inicio','nuevo','historial','articulos','stock','clientes','entregas','caja','ventas','compras','datos','usuarios'].forEach(x=>$('#v-'+x).hidden=x!==v);
+function ver(v){if(esDep()&&!VER_DEP.includes(v))v='entregas';document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));['inicio','nuevo','historial','articulos','stock','clientes','entregas','caja','ventas','compras','datos','usuarios'].forEach(x=>$('#v-'+x).hidden=x!==v);
   if(v==='caja'){$('#cajaTabGas').hidden=yo.rol!=='admin';if(cajaTab==='gas'&&yo.rol!=='admin')cajaTab='dia';tabCaja(cajaTab)}
   if(v==='ventas'){cargarVentas();vistaVen(venVista);estadoSync()}if(v==='compras')cargarCompras();
   if(v==='articulos')cargarArts();if(v==='stock'){tabStock(stTab);cargarStock()}
