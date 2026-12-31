@@ -559,7 +559,7 @@ dialog .in{padding:18px;max-height:80vh;overflow:auto}
         <div><label for="uRol">Rol</label><select id="uRol"><option value="vendedor">Vendedor</option><option value="deposito">Depósito / chofer</option><option value="admin">Administrador</option></select></div>
         <div style="align-self:end"><button class="y" style="width:100%">Agregar</button></div>
       </form>
-      <p class="mut">El vendedor arma, guarda y envía presupuestos. El administrador además actualiza precios y maneja usuarios. Con <b>Compras</b> tildado, un vendedor también ve la solapa Compras (pedidos y proveedores). El de <b>depósito / chofer</b> solo ve Stock y Entregas: cuenta artículos, marca entregas y toma la firma, sin ver precios, caja ni la lista de clientes.</p>
+      <p class="mut">El vendedor arma, guarda y envía presupuestos. El administrador además actualiza precios y maneja usuarios. Con <b>Compras</b> tildado, un vendedor también ve la solapa Compras (pedidos y proveedores). El de <b>depósito / chofer</b> solo ve Stock y Entregas: cuenta artículos, marca entregas, toma la firma y cambia la fecha y el chofer, sin ver precios, caja ni la lista de clientes.</p>
     </div>
     <div class="box">
       <h2 style="font-size:20px;margin-bottom:10px">Cambiar mi clave</h2>
@@ -580,7 +580,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const fmt=n=>'$'+Math.round(n).toLocaleString('es-AR');
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/(\d),(\d)/g,'$1.$2').replace(/(\d+)\.(\d*[1-9])0+(?!\d)/g,'$1.$2').replace(/(\d+)\.0+(?!\d)/g,'$1').replace(/n[°º]\s*/g,'n').replace(/\s+/g,' ').trim();
 const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2400)};
-const MSJ={SIN_PERMISO:'Tu usuario no tiene permiso para esto.',CONTEO_INVALIDO:'La cantidad tiene que ser 0 o más.',SIN_ARTICULO:'Ese artículo ya no está en la app. Recargá la página.',YA_RESUELTO:'Ese conteo de hoy ya fue resuelto por el administrador.',SIN_CONEXION:'Falta cargar el usuario y la clave de D&D en Precios → Conexión con D&D.',LOGIN_DD:'D&D rechazó el usuario o la clave guardados. Revisalos en Precios → Conexión con D&D.',FALTA_USUARIO:'Falta el usuario de D&D.',FALTA_COMPROBANTE:'Indicá la venta en D&D: tipo y número de comprobante.',DATOS_INCORRECTOS:'Usuario o clave incorrectos.',BLOQUEADO:'Demasiados intentos. Probá en 15 minutos.',CLAVE_CORTA:'La clave tiene que tener al menos 6 caracteres.',USUARIO_EXISTE:'Ese usuario ya existe.',SOLO_ADMIN:'Solo un administrador puede hacer esto.',YA_EXISTE:'Ya hay un administrador creado.',NO_A_VOS_MISMO:'No podés desactivarte a vos mismo.'};
+const MSJ={ENTREGA_CERRADA:'Esa entrega ya está terminada o cancelada.',SIN_PERMISO:'Tu usuario no tiene permiso para esto.',CONTEO_INVALIDO:'La cantidad tiene que ser 0 o más.',SIN_ARTICULO:'Ese artículo ya no está en la app. Recargá la página.',YA_RESUELTO:'Ese conteo de hoy ya fue resuelto por el administrador.',SIN_CONEXION:'Falta cargar el usuario y la clave de D&D en Precios → Conexión con D&D.',LOGIN_DD:'D&D rechazó el usuario o la clave guardados. Revisalos en Precios → Conexión con D&D.',FALTA_USUARIO:'Falta el usuario de D&D.',FALTA_COMPROBANTE:'Indicá la venta en D&D: tipo y número de comprobante.',DATOS_INCORRECTOS:'Usuario o clave incorrectos.',BLOQUEADO:'Demasiados intentos. Probá en 15 minutos.',CLAVE_CORTA:'La clave tiene que tener al menos 6 caracteres.',USUARIO_EXISTE:'Ese usuario ya existe.',SOLO_ADMIN:'Solo un administrador puede hacer esto.',YA_EXISTE:'Ya hay un administrador creado.',NO_A_VOS_MISMO:'No podés desactivarte a vos mismo.'};
 const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
 
 let token=ls.get('sp_token'), yo=null;
@@ -1058,7 +1058,7 @@ function cardEnt(e,acciones=true){const hoy=hoyD(),tarde=abierta(e)&&e.fecha&&e.
   ${e.direccion?`<div>📍 <a href="${esc(mapa(e.direccion))}" target="_blank" rel="noopener">${esc(e.direccion)}</a></div>`:'<div class="mut">📍 Retira en el corralón / sin dirección</div>'}
   <ul class="its">${(e.lineas||[]).map(l=>{const ent=+l.entregado||0;return`<li>${esc(fmtN(+l.cant))} ${esc(l.nom)}${ent&&ent<+l.cant?` <span class="tag bad">faltan ${esc(fmtN(+l.cant-ent))}</span>`:''}</li>`}).join('')}</ul>
   ${e.nota?`<div class="mut">📝 ${esc(e.nota)}</div>`:''}${e.estado==='Entregado'||e.estado==='Parcial'?`<div class="mut">✅ ${esc(new Date(e.entregadoAt).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short'}))}${e.recibio?' · recibió '+esc(e.recibio):''}${e.tieneFirma?' · firmado':''}</div>`:''}
-  ${acciones?`<div class="row">${abierta(e)?`<button class="y" data-eok="${esc(e.id)}">✅ Entregar</button>${e.estado!=='En camino'?`<button data-ecam="${esc(e.id)}">🚚 En camino</button>`:''}${esDep()?'':`<button data-eed="${esc(e.id)}">Editar</button>`}`:''}<button data-erem="${esc(e.id)}">🖨️ Remito</button>${e.tel&&abierta(e)?`<a class="btnlike" target="_blank" rel="noopener" href="${esc(waEnt(e))}">📲 Avisar</a>`:''}</div>`:''}</div>`}
+  ${acciones?`<div class="row">${abierta(e)?`<button class="y" data-eok="${esc(e.id)}">✅ Entregar</button>${e.estado!=='En camino'?`<button data-ecam="${esc(e.id)}">🚚 En camino</button>`:''}${esDep()?`<button data-efe="${esc(e.id)}">📅 Fecha y chofer</button>`:`<button data-eed="${esc(e.id)}">Editar</button>`}`:''}<button data-erem="${esc(e.id)}">🖨️ Remito</button>${e.tel&&abierta(e)?`<a class="btnlike" target="_blank" rel="noopener" href="${esc(waEnt(e))}">📲 Avisar</a>`:''}</div>`:''}</div>`}
 function waEnt(e){const t=telWa(e.tel);const hoy=e.fecha===hoyD();const msg=`Hola! Te escribimos de SPetroleros. Tu pedido ${esc(e.id)} ${hoy?'sale hoy'+(e.turno?' a la '+e.turno.toLowerCase():''):e.fecha?'está programado para el '+fDia(e.fecha)+(e.turno?' a la '+e.turno.toLowerCase():''):'está listo'}${e.direccion?' a '+e.direccion:''}.\n\n${(e.lineas||[]).map(l=>`▪️ ${fmtN(+l.cant)} ${l.nom}`).join('\n')}\n\nAvisanos si va a haber alguien para recibir. ¡Gracias!`;
   return(t?`https://wa.me/${t}?text=`:'https://wa.me/?text=')+encodeURIComponent(msg.replace(/&amp;/g,'&'))}
 function renderPend(){const q=norm($('#eBus').value),chOn=$('#eChof').selectedIndex>0,ch=$('#eChof').value;
@@ -1101,6 +1101,16 @@ function formEnt(e){const d=$('#dlgEnt');const ch=choferes();
     if(!L.length){toast('Elegí al menos un artículo');return}
     try{const id=await rpc('entrega_guardar',{p_token:token,p:{id:e.id||'',presupuestoId:e.presupuestoId||'',depositoId:e.depositoId||'',comprobante:comp,cliente:$('#feCli').value.trim(),clienteId:e.clienteId||'',tel:$('#feTel').value.trim(),direccion:$('#feDir').value.trim(),fecha:$('#feFecha').value,turno:$('#feTurno').value,chofer:$('#feChof').value.trim(),nota:$('#feNota').value.trim(),lineas:L}});
       d.close();toast((e.id?'Entrega actualizada ':'Entrega programada ')+id);await cargarEnts();if(!$('#v-entregas').hidden)renderEnts()}catch(x){toast(x.code==='SIN_ARTICULOS'?'Elegí al menos un artículo':err(x))}})}
+/* depósito / chofer: solo fecha, turno y chofer */
+function formReprog(e){const d=$('#dlgEnt');
+  $('#dlgEntIn').innerHTML=`<div class="row"><h2 style="font-size:22px;color:var(--azul)">Cambiar fecha y chofer</h2><button type="button" data-x style="margin-left:auto">Cerrar</button></div><div class="mut">${esc(e.id)} · ${esc(e.cliente||'')}${e.direccion?' · '+esc(e.direccion):''}</div>
+  <form id="fRep" class="f2" style="margin-top:10px"><div><label for="rpFecha">Fecha</label><input id="rpFecha" type="date" required value="${esc(e.fecha||manianaD())}"></div>
+    <div><label for="rpTurno">Turno</label><select id="rpTurno">${TURNOS.map(t=>`<option value="${t}"${t===(e.turno||'')?' selected':''}>${t||'Cualquiera'}</option>`).join('')}</select></div>
+    <div><label for="rpChof">Chofer / flete</label><input id="rpChof" list="choferes" maxlength="60" value="${esc(e.chofer||'')}"></div>
+    <div style="grid-column:1/-1"><button class="y" style="width:100%">Guardar cambios</button></div></form>`;
+  if(!d.open)d.showModal();
+  $('#fRep').addEventListener('submit',async ev=>{ev.preventDefault();const b=ev.target.querySelector('button');b.disabled=true;
+    try{await rpc('entrega_reprogramar',{p_token:token,p_id:e.id,p_fecha:$('#rpFecha').value,p_turno:$('#rpTurno').value,p_chofer:$('#rpChof').value.trim()});d.close();toast('Entrega actualizada '+e.id);await cargarEnts();renderEnts()}catch(x){b.disabled=false;toast(err(x))}})}
 function entDesdePres(p){const L=(p.lineas||[]).filter(l=>+l.cant>0).map(({id,cod,nom,cant})=>({id,cod,nom,cant:+cant}));if(!L.length){toast('El presupuesto no tiene artículos');return}
   formEnt({presupuestoId:p.id||'',cliente:p.cliente||'',clienteId:p.clienteId||'',tel:p.tel||'',direccion:(p.cliDet&&p.cliDet.dir)||'',lineas:L})}
 $('#btnEntrega').addEventListener('click',async()=>{if(!ped.lineas.length){toast('No hay artículos');return}const b=$('#btnEntrega');b.disabled=true;const ok=await guardar(true);b.disabled=false;if(!ok)return;if(!ents.length)await cargarEnts();entDesdePres(ped)});
@@ -1135,9 +1145,9 @@ async function imprimirRemito(e){let firma=null;if(e.tieneFirma){try{firma=await
   <div class="pie">Recibí conforme la mercadería detallada, en buen estado.</div>`;
   const t=document.title;document.title='Remito '+e.id+' - '+(e.cliente||'');setTimeout(()=>{window.print();document.title=t},200)}
 
-const accEnt=async ev=>{const t=ev.target.closest('button');if(!t)return;const ds=t.dataset;const id=ds.eok||ds.ecam||ds.eed||ds.erem;
+const accEnt=async ev=>{const t=ev.target.closest('button');if(!t)return;const ds=t.dataset;const id=ds.eok||ds.ecam||ds.eed||ds.erem||ds.efe;
   if(ds.x!=null){$('#dlgEnt').close();return}if(!id)return;const e=ents.find(x=>x.id===id);if(!e)return;
-  if(ds.eok)formEntregar(e);if(ds.eed)formEnt(e);if(ds.erem)imprimirRemito(e);
+  if(ds.eok)formEntregar(e);if(ds.eed)formEnt(e);if(ds.efe)formReprog(e);if(ds.erem)imprimirRemito(e);
   if(ds.ecam){try{await rpc('entrega_estado',{p_token:token,p_id:id,p:{estado:'En camino'}});e.estado='En camino';renderEnts();toast('Marcada en camino')}catch(x){toast(err(x))}}};
 $('#v-entregas').addEventListener('click',accEnt);$('#dlgEnt').addEventListener('click',accEnt);
 $('#dlgEnt').addEventListener('click',e=>{if(e.target.id==='dlgEnt')e.target.close()});
